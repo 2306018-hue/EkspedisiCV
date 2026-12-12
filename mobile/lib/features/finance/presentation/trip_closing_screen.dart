@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/design_system.dart';
 import '../../../core/pdf/pdf_export_hub_sheet.dart';
+import '../../../core/pdf/pdf_export_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../cashbook/presentation/cashbook_providers.dart';
 import '../../pos/presentation/pos_providers.dart';
 import '../../shell/app_session_provider.dart';
+import '../../stock/domain/stock_entities.dart';
 import '../../stock/presentation/stock_providers.dart';
 import '../../trips/presentation/trip_providers.dart';
 import '../data/local_finance_repository.dart';
@@ -119,9 +121,21 @@ class _ActiveTripReconciliationTabState
       isDangerous: true,
       summaryLines: [
         SummaryLine(
-          label: 'Kas Wajib Setor (K)',
+          label: 'Kas Wajib Setor',
           value: formatRupiah(report.kasWajibSetor),
           isHighlighted: true,
+        ),
+        SummaryLine(
+          label: 'Total BS (${report.totalBsQtyPak} Pak)',
+          value: formatRupiah(report.totalBsReturnValue),
+        ),
+        SummaryLine(
+          label: 'Hutang Toko (${report.storeDebts.length} toko)',
+          value: formatRupiah(report.totalStoreDebtOutstanding),
+        ),
+        SummaryLine(
+          label: 'Sisa Barang Tidak Keluar',
+          value: '${report.totalRemainingPak} Pak',
         ),
         SummaryLine(
           label: 'Komisi Kru (di luar kas)',
@@ -231,10 +245,26 @@ class _ActiveTripReconciliationTabState
                     }),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _BsRecapWarehouseCard(bsRecap: report.bsRecap),
+                  _BsRecapWarehouseCard(report: report),
+                  const SizedBox(height: AppSpacing.md),
+                  _StoreDebtsClosingCard(report: report),
+                  const SizedBox(height: AppSpacing.md),
+                  _RemainingFleetStockClosingCard(report: report),
                   const SizedBox(height: AppSpacing.md),
                   AppButton(
-                    label: 'Pusat Ekspor PDF (Transaksi & Muat Gudang)',
+                    label: 'Ekspor / Cetak Laporan Akhir Trip (PDF)',
+                    icon: Icons.summarize_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => PdfExportService.exportTripClosingReportPdf(
+                      report: report,
+                      effectiveCommission: commissionRp,
+                      effectiveNetProfit: netProfit,
+                      noteOverride: _noteCtrl.text,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  AppButton(
+                    label: 'Pusat Ekspor PDF (Nota Toko & Muat Gudang)',
                     icon: Icons.picture_as_pdf_outlined,
                     variant: AppButtonVariant.secondary,
                     onPressed: () => PdfExportHubSheet.show(
@@ -432,8 +462,23 @@ class _ClosedTripSnapshotScreen extends ConsumerWidget {
                 commissionMode: 'rp',
               ),
               const SizedBox(height: AppSpacing.md),
-              _BsRecapWarehouseCard(bsRecap: report.bsRecap),
+              _BsRecapWarehouseCard(report: report),
               const SizedBox(height: AppSpacing.md),
+              _StoreDebtsClosingCard(report: report),
+              const SizedBox(height: AppSpacing.md),
+              _RemainingFleetStockClosingCard(report: report),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                label: 'Ekspor / Cetak Laporan Akhir Trip (PDF)',
+                icon: Icons.summarize_outlined,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => PdfExportService.exportTripClosingReportPdf(
+                  report: report,
+                  effectiveCommission: report.crewCommission,
+                  effectiveNetProfit: report.netProfit,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
               AppButton(
                 label: 'Pusat Ekspor PDF Trip Ini',
                 icon: Icons.picture_as_pdf_outlined,
@@ -492,11 +537,46 @@ class _ClosingWarningsBanner extends StatelessWidget {
               '• Masih ada $pendingTransferCount transfer bank menunggu validasi di tab Transaksi -> Transfer.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.warning),
             ),
-          if (pendingSyncCount > 0)
-            Text(
-              '• Masih ada $pendingSyncCount data di antrean Status Kirim yang belum dikirim ke pusat.',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.warning),
+          if (pendingSyncCount > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '- Masih ada $pendingSyncCount data di antrean Status Kirim yang belum dikirim ke pusat.',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => context.push(AppRoutes.syncDevice),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: const Size(0, 34),
+                    backgroundColor: AppColors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: const BorderSide(color: AppColors.borderSoft),
+                    ),
+                  ),
+                  child: const Text(
+                    'Kirim Sekarang →',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ],
         ],
       ),
     );
@@ -540,13 +620,13 @@ class _CashSetorSummaryCard extends StatelessWidget {
           _LineMoneyRow(label: 'Uang Jalan / Kas Awal', amount: report.openingCash),
           const SizedBox(height: 6),
           _LineMoneyRow(
-            label: '(+) Tunai Nota Baru (T_baru)',
+            label: '(+) Tunai Nota Baru',
             amount: report.cashNewInvoices,
             color: AppColors.success,
           ),
           const SizedBox(height: 6),
           _LineMoneyRow(
-            label: '(+) Pelunasan Piutang Lama (T_lama)',
+            label: '(+) Pelunasan Piutang Lama',
             amount: report.cashOldReceivables,
             color: report.cashOldReceivables < 0
                 ? AppColors.danger
@@ -554,7 +634,7 @@ class _CashSetorSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _LineMoneyRow(
-            label: '(-) Biaya Operasional Jalan (E)',
+            label: '(-) Biaya Operasional Jalan',
             amount: -report.totalExpenses,
             color: AppColors.danger,
           ),
@@ -563,7 +643,7 @@ class _CashSetorSummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Kas Wajib Setor (K)',
+                'Kas Wajib Setor',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
               MoneyText(
@@ -574,7 +654,7 @@ class _CashSetorSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Transfer bank, potongan BS, deposit toko, dan komisi kru tidak masuk hitungan kas fisik di mobil.',
+            'Transfer bank pada trip ini: ${formatRupiah(report.confirmedTransferTotal)} Disetujui • ${formatRupiah(report.pendingTransferTotal)} Menunggu. Potongan BS, deposit toko, dan komisi kru tidak masuk kas fisik mobil.',
             style: AppTypography.metadata(context),
           ),
           if (noteController != null) ...[
@@ -583,7 +663,7 @@ class _CashSetorSummaryCard extends StatelessWidget {
               controller: noteController,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Catatan Selisih Fisik Kas / Stok (Opsional)',
+                labelText: 'Catatan selisih kas/stok (opsional)',
                 hintText: 'Contoh: Uang fisik sesuai, selisih 1 pak susut...',
               ),
             ),
@@ -715,10 +795,13 @@ class _ProfitCommissionCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Laba Bersih Perjalanan',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              const Expanded(
+                child: Text(
+                  'Laba Bersih Perjalanan',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
+              const SizedBox(width: 8),
               MoneyText(
                 amount: effectiveNetProfit,
                 color: effectiveNetProfit >= 0
@@ -739,22 +822,388 @@ class _ProfitCommissionCard extends StatelessWidget {
 }
 
 class _BsRecapWarehouseCard extends StatelessWidget {
-  const _BsRecapWarehouseCard({required this.bsRecap});
-  final List<BsWarehouseRecapGroup> bsRecap;
+  const _BsRecapWarehouseCard({required this.report});
+  final TripReconciliationReport report;
 
   @override
   Widget build(BuildContext context) {
+    final items = report.bsDetailedItems;
+    final bsRecap = report.bsRecap;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.warehouse_outlined, color: AppColors.primary, size: 20),
+              const Icon(Icons.assignment_return_outlined, color: AppColors.danger, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '3. Pemisahan BS per Gudang Tujuan',
+                  '3. Catatan Total Barang BS (Per Kemasan & Gudang)',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.dangerBg,
+              borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Total BS (${report.totalBsQtyPak} Satuan/Pak)',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.danger,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MoneyText(
+                  amount: report.totalBsReturnValue,
+                  color: AppColors.danger,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (items.isEmpty && bsRecap.isEmpty)
+            Text(
+              'Tidak ada retur BS dari toko pada perjalanan ini.',
+              style: AppTypography.metadata(context),
+            )
+          else ...[
+            if (items.isNotEmpty) ...[
+              Text(
+                'Rincian BS per Isi Kemasan (Urut dari Isi Terkecil):',
+                style: AppTypography.metadata(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const Divider(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              StatusPill(
+                                label: items[i].packSizeLabel,
+                                tone: StatusTone.warning,
+                                compact: true,
+                              ),
+                              StatusPill(
+                                label: items[i].categoryName,
+                                tone: StatusTone.danger,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            items[i].productName,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${items[i].storeName} • Tujuan: ${items[i].warehouseName}',
+                            style: AppTypography.metadata(context),
+                          ),
+                          if (items[i].notes != null &&
+                              items[i].notes!.trim().isNotEmpty)
+                            Text(
+                              'Catatan: ${items[i].notes}',
+                              style: AppTypography.metadata(context),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${items[i].qtyPak} Pak',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTypography.tabular,
+                          ),
+                        ),
+                        MoneyText(
+                          amount: items[i].totalValue,
+                          color: AppColors.danger,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ],
+            if (bsRecap.isNotEmpty) ...[
+              const Divider(height: 22),
+              Text(
+                'Rekap Pemisahan per Gudang Tujuan Penebusan:',
+                style: AppTypography.metadata(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (var i = 0; i < bsRecap.length; i++) ...[
+                if (i > 0) const Divider(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        bsRecap[i].warehouseName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '${bsRecap[i].totalQtyPak} Pak • ${formatRupiah(bsRecap[i].totalValue)}',
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (final cat in bsRecap[i].categories)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 10, top: 2),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '• ${cat.categoryName}',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.metadata(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${cat.qtyPak} Pak (${formatRupiah(cat.totalValue)})',
+                          style: AppTypography.metadata(context).copyWith(
+                            fontFeatures: AppTypography.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StoreDebtsClosingCard extends StatelessWidget {
+  const _StoreDebtsClosingCard({required this.report});
+  final TripReconciliationReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final debts = report.storeDebts;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storefront_outlined, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '4. Catatan Hutang Tiap Toko',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: debts.isEmpty
+                  ? AppColors.successBg
+                  : AppColors.warningBg,
+              borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+              border: Border.all(
+                color: (debts.isEmpty ? AppColors.success : AppColors.warning)
+                    .withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Total Hutang (${debts.length} toko)',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: debts.isEmpty
+                              ? AppColors.success
+                              : AppColors.warning,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    MoneyText(
+                      amount: report.totalStoreDebtOutstanding,
+                      color: debts.isEmpty
+                          ? AppColors.success
+                          : AppColors.danger,
+                    ),
+                  ],
+                ),
+                if (report.totalTripNewDebt > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Piutang baru timbul di trip ini: ${formatRupiah(report.totalTripNewDebt)}',
+                    style: AppTypography.metadata(context).copyWith(
+                      fontFeatures: AppTypography.tabular,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (debts.isEmpty)
+            Text(
+              'Tidak ada toko yang memiliki sisa hutang belum lunas.',
+              style: AppTypography.metadata(context),
+            )
+          else
+            for (var i = 0; i < debts.length; i++) ...[
+              if (i > 0) const Divider(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            StatusPill(
+                              label: debts[i].storeCode,
+                              tone: StatusTone.primary,
+                              compact: true,
+                            ),
+                            if (debts[i].hasOverdue)
+                              const StatusPill(
+                                label: 'Lewat Tempo',
+                                tone: StatusTone.danger,
+                                compact: true,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          debts[i].storeName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${debts[i].unpaidInvoiceCount} nota • Tempo: ${debts[i].nearestDueDate ?? "-"}',
+                          style: AppTypography.metadata(context),
+                        ),
+                        if (debts[i].tripNewDebt > 0)
+                          Text(
+                            'Baru di trip ini: ${formatRupiah(debts[i].tripNewDebt)}',
+                            style: AppTypography.metadata(
+                              context,
+                              color: AppColors.warning,
+                            ).copyWith(fontFeatures: AppTypography.tabular),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Sisa Hutang',
+                        style: AppTypography.metadata(context),
+                      ),
+                      MoneyText(
+                        amount: debts[i].totalOutstandingDebt,
+                        color: debts[i].hasOverdue
+                            ? AppColors.danger
+                            : AppColors.textPrimary,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RemainingFleetStockClosingCard extends StatelessWidget {
+  const _RemainingFleetStockClosingCard({required this.report});
+  final TripReconciliationReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final stocks = report.remainingStocks;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '5. Sisa Barang yang Tidak Keluar',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -764,61 +1213,121 @@ class _BsRecapWarehouseCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Barang BS dipisahkan berdasarkan gudang asal/tujuan untuk ditebus pada perjalanan berikutnya (tidak masuk stok normal).',
+            'Sisa barang bagus di Mobil 1–3 pada akhir perjalanan. Otomatis ditarik menjadi stok awal pada perjalanan berikutnya.',
             style: AppTypography.metadata(context),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          if (bsRecap.isEmpty)
-            Text(
-              'Tidak ada retur BS dari toko pada perjalanan ini.',
-              style: AppTypography.metadata(context),
-            )
-          else
-            for (var i = 0; i < bsRecap.length; i++) ...[
-              if (i > 0) const Divider(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      bsRecap[i].warehouseName,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  Text(
-                    '${bsRecap[i].totalQtyPak} Pak • ${formatRupiah(bsRecap[i].totalValue)}',
+          const SizedBox(height: AppSpacing.xs),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Total Sisa: ${report.totalRemainingPak} Pak (${stocks.length} produk)',
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                       fontFeatures: AppTypography.tabular,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              for (final cat in bsRecap[i].categories)
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, top: 2),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+                const SizedBox(width: 8),
+                MoneyText(
+                  amount: report.totalRemainingHppValue,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (stocks.isEmpty)
+            Text(
+              'Seluruh muatan barang terjual habis (0 sisa stok).',
+              style: AppTypography.metadata(context),
+            )
+          else
+            for (var i = 0; i < stocks.length; i++) ...[
+              if (i > 0) const Divider(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            StatusPill(
+                              label: stocks[i].productCode,
+                              tone: StatusTone.primary,
+                              compact: true,
+                            ),
+                            StatusPill(
+                              label: 'Isi ${stocks[i].pakPerBal}/Bal',
+                              tone: StatusTone.neutral,
+                              compact: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          stocks[i].productName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final v in stocks[i].vehicleBreakdown)
+                              StatusPill(
+                                label:
+                                    '${v.vehicleCode}: ${formatPakWithBal(v.qtyPak, stocks[i].pakPerBal)}',
+                                tone: StatusTone.neutral,
+                                compact: true,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Expanded(
-                        child: Text(
-                          '• ${cat.categoryName}',
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.metadata(context),
+                      Text(
+                        formatPakWithBal(
+                          stocks[i].totalQtyPak,
+                          stocks[i].pakPerBal,
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          fontFeatures: AppTypography.tabular,
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
-                        '${cat.qtyPak} Pak (${formatRupiah(cat.totalValue)})',
+                        'HPP ${formatRupiah(stocks[i].hppValueTotal)}',
                         style: AppTypography.metadata(context).copyWith(
                           fontFeatures: AppTypography.tabular,
                         ),
                       ),
                     ],
                   ),
-                ),
+                ],
+              ),
             ],
         ],
       ),

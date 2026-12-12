@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/design_system.dart';
+import '../../../core/router/app_router.dart';
 import '../../master_data/domain/master_entities.dart';
 import '../../master_data/presentation/master_providers.dart';
 import '../domain/trip_entities.dart';
@@ -77,7 +78,7 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
     });
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({String? nextRoute}) async {
     FocusScope.of(context).unfocus();
     setState(() {
       _submitting = true;
@@ -98,7 +99,12 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
             orderedVehicleIds: List<int>.from(_selectedVehicleIds),
             openingCash: cash,
           );
-      if (mounted) context.pop();
+      if (!mounted) return;
+      if (nextRoute != null) {
+        context.pushReplacement(nextRoute);
+      } else {
+        context.pop();
+      }
     } on TripValidationException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
@@ -362,11 +368,65 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
         },
       ),
       bottomNavigationBar: ResponsiveContent(
-        child: StickyBottomBar(
-          primaryLabel: 'Simpan & Masuk Fase Persiapan',
-          primaryIcon: Icons.check_circle_outline,
-          isLoading: _submitting,
-          onPressed: _selectedVehicleIds.isEmpty ? null : _submit,
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Builder(
+              builder: (context) {
+                final totalCarryOver = _selectedVehicleIds.fold<int>(
+                  0,
+                  (sum, id) => sum + (carryOverMap[id] ?? 0),
+                );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppButton(
+                      label: 'Lanjut: Scan Nota Muat (OCR)',
+                      icon: Icons.document_scanner_outlined,
+                      isLoading: _submitting,
+                      onPressed: _selectedVehicleIds.isEmpty
+                          ? null
+                          : () => _submit(nextRoute: AppRoutes.ocrPurchase),
+                    ),
+                    const SizedBox(height: 6),
+                    if (totalCarryOver > 0)
+                      TextButton(
+                        onPressed: (_submitting || _selectedVehicleIds.isEmpty)
+                            ? null
+                            : () => _submit(),
+                        child: Text(
+                          'Lewati Scan OCR & Pakai Sisa Stok ($totalCarryOver Pak)',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      )
+                    else
+                      TextButton(
+                        onPressed: (_submitting || _selectedVehicleIds.isEmpty)
+                            ? null
+                            : () => _submit(
+                                  nextRoute: AppRoutes.warehousePurchase,
+                                ),
+                        child: const Text(
+                          'Atau Muat Barang via Input Manual',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

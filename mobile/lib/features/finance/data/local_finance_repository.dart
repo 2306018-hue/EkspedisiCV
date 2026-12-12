@@ -456,6 +456,215 @@ class LocalFinanceRepository implements FinanceRepository {
     }).toList();
   }
 
+  Future<List<BsDetailedItemLine>> _queryBsDetailedItems(
+    DatabaseExecutor db,
+    int tripId,
+  ) async {
+    final rows = await db.rawQuery(
+      '''
+      SELECT bri.product_id,
+             p.code AS product_code,
+             COALESCE(p.name, 'Umum / Non-Produk') AS product_name,
+             p.pak_per_bal,
+             bc.name AS category_name,
+             COALESCE(w.name, 'Gudang Belum Ditentukan') AS warehouse_name,
+             COALESCE(s.name, 'Toko') AS store_name,
+             bri.qty_pak,
+             bri.subtotal_value,
+             bri.notes
+      FROM bs_return_items bri
+      INNER JOIN bs_returns br ON br.id = bri.bs_return_id
+      INNER JOIN bs_categories bc ON bc.id = bri.bs_category_id
+      LEFT JOIN stores s ON s.id = br.store_id
+      LEFT JOIN products p ON p.id = bri.product_id
+      LEFT JOIN warehouses w ON w.id = COALESCE(bri.warehouse_id, bc.default_warehouse_id, p.warehouse_id)
+      WHERE br.trip_id = ?
+      ORDER BY CASE WHEN p.pak_per_bal IS NULL THEN 1 ELSE 0 END ASC,
+               p.pak_per_bal ASC,
+               product_name ASC,
+               bc.name ASC
+      ''',
+      [tripId],
+    );
+
+    return rows.map((r) {
+      return BsDetailedItemLine(
+        productId: r['product_id'] as int?,
+        productCode: r['product_code'] as String?,
+        productName: r['product_name'] as String,
+        pakPerBal: r['pak_per_bal'] as int?,
+        categoryName: r['category_name'] as String,
+        warehouseName: r['warehouse_name'] as String,
+        storeName: r['store_name'] as String,
+        qtyPak: (r['qty_pak'] as int?) ?? 0,
+        totalValue: (r['subtotal_value'] as int?) ?? 0,
+        notes: r['notes'] as String?,
+      );
+    }).toList();
+  }
+
+  Future<List<StoreDebtSummaryLine>> _queryStoreDebts(
+    DatabaseExecutor db,
+    int tripId,
+  ) async {
+    final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+    final rows = await db.rawQuery(
+      '''
+      SELECT s.id AS store_id,
+             s.code AS store_code,
+             s.name AS store_name,
+             COUNT(i.id) AS unpaid_count,
+             SUM(CASE WHEN i.trip_id = ? AND i.net_payable > i.paid_amount
+                      THEN i.net_payable - i.paid_amount ELSE 0 END) AS trip_new_debt,
+             SUM(CASE WHEN i.net_payable > i.paid_amount
+                      THEN i.net_payable - i.paid_amount ELSE 0 END) AS total_debt,
+             SUM(CASE WHEN i.net_payable > i.paid_amount
+                           AND i.due_date IS NOT NULL
+                           AND TRIM(i.due_date) != ''
+                           AND i.due_date <= ?
+                      THEN i.net_payable - i.paid_amount ELSE 0 END) AS overdue_debt,
+             MIN(CASE WHEN i.due_date IS NOT NULL AND TRIM(i.due_date) != ''
+                      THEN i.due_date ELSE NULL END) AS nearest_due_date
+      FROM invoices i
+      INNER JOIN stores s ON s.id = i.store_id
+      WHERE i.net_payable > i.paid_amount
+      GROUP BY s.id, s.code, s.name
+      HAVING total_debt > 0
+      ORDER BY overdue_debt DESC, total_debt DESC, s.name ASC
+      ''',
+      [tripId, todayStr],
+    );
+
+    return rows.map((r) {
+      return StoreDebtSummaryLine(
+        storeId: r['store_id'] as int,
+        storeCode: r['store_code'] as String,
+        storeName: r['store_name'] as String,
+        unpaidInvoiceCount: (r['unpaid_count'] as int?) ?? 0,
+        tripNewDebt: (r['trip_new_debt'] as int?) ?? 0,
+        totalOutstandingDebt: (r['total_debt'] as int?) ?? 0,
+        overdueDebt: (r['overdue_debt'] as int?) ?? 0,
+        nearestDueDate: r['nearest_due_date'] as String?,
+      );
+    }).toList();
+  }
+
+  Future<List<RemainingTripStockItem>> _queryRemainingTripStock(
+    DatabaseExecutor db,
+    int tripId,
+  ) async {
+    final tvRows = await db.rawQuery(
+      '''
+      SELECT tv.vehicle_id, v.code AS vehicle_code, v.name AS vehicle_name
+      FROM trip_vehicles tv
+      INNER JOIN vehicles v ON v.id = tv.vehicle_id
+      WHERE tv.trip_id = ?
+      ORDER BY tv.deduction_priority ASC
+      ''',
+      [tripId],
+    );
+    if (tvRows.isEmpty) return const [];
+
+    final balRows = await db.rawQuery(
+      '''
+      SELECT m.product_id,
+             m.vehicle_id,
+             SUM(CASE WHEN m.direction = 'in' THEN m.qty_pak ELSE -m.qty_pak END) AS saldo
+      FROM stock_mutations m
+      WHERE m.trip_id = ?
+      GROUP BY m.product_id, m.vehicle_id
+      HAVING saldo > 0
+      ''',
+      [tripId],
+    );
+    if (balRows.isEmpty) return const [];
+
+    final saldoMap = <(int, int), int>{};
+    final productIds = <int>{};
+    for (final r in balRows) {
+      final pid = r['product_id'] as int;
+      final vid = r['vehicle_id'] as int;
+      final saldo = (r['saldo'] as int?) ?? 0;
+      if (saldo > 0) {
+        saldoMap[(pid, vid)] = saldo;
+        productIds.add(pid);
+      }
+    }
+    if (productIds.isEmpty) return const [];
+
+    final costRows = await db.rawQuery(
+      '''
+      SELECT m.product_id, m.vehicle_id, m.unit_cost_pak
+      FROM stock_mutations m
+      INNER JOIN (
+        SELECT product_id, vehicle_id, MAX(id) AS max_id
+        FROM stock_mutations
+        WHERE trip_id = ? AND direction = 'in' AND unit_cost_pak IS NOT NULL
+        GROUP BY product_id, vehicle_id
+      ) latest ON latest.max_id = m.id
+      ''',
+      [tripId],
+    );
+    final costMap = <(int, int), int>{
+      for (final c in costRows)
+        if (c['unit_cost_pak'] != null)
+          (c['product_id'] as int, c['vehicle_id'] as int):
+              c['unit_cost_pak'] as int,
+    };
+
+    final placeholders = List.filled(productIds.length, '?').join(',');
+    final pRows = await db.rawQuery(
+      '''
+      SELECT id, code, name, pak_per_bal, default_modal_pak
+      FROM products
+      WHERE id IN ($placeholders)
+      ORDER BY name ASC
+      ''',
+      productIds.toList(),
+    );
+
+    final result = <RemainingTripStockItem>[];
+    for (final p in pRows) {
+      final pid = p['id'] as int;
+      final defaultModal = (p['default_modal_pak'] as int?) ?? 0;
+      var totalQty = 0;
+      var totalHppVal = 0;
+      final breakdown = <RemainingVehicleQty>[];
+
+      for (final tv in tvRows) {
+        final vid = tv['vehicle_id'] as int;
+        final qty = saldoMap[(pid, vid)] ?? 0;
+        if (qty > 0) {
+          totalQty += qty;
+          final cost = costMap[(pid, vid)] ?? defaultModal;
+          totalHppVal += qty * cost;
+          breakdown.add(
+            RemainingVehicleQty(
+              vehicleId: vid,
+              vehicleCode: tv['vehicle_code'] as String,
+              vehicleName: tv['vehicle_name'] as String,
+              qtyPak: qty,
+            ),
+          );
+        }
+      }
+      if (totalQty > 0) {
+        result.add(
+          RemainingTripStockItem(
+            productId: pid,
+            productCode: p['code'] as String,
+            productName: p['name'] as String,
+            pakPerBal: (p['pak_per_bal'] as int?) ?? 1,
+            totalQtyPak: totalQty,
+            hppValueTotal: totalHppVal,
+            vehicleBreakdown: breakdown,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
   Future<TripReconciliationReport> _computeLiveReport(
     DatabaseExecutor db,
     Map<String, Object?> tripRow,
@@ -503,8 +712,18 @@ class LocalFinanceRepository implements FinanceRepository {
       [tripId],
     );
     final bsRetRow = await db.rawQuery(
-      'SELECT COALESCE(SUM(total_bs_value), 0) AS total FROM bs_returns WHERE trip_id = ?',
-      [tripId],
+      '''
+      SELECT COALESCE(SUM(br.total_bs_value), 0) AS total_val,
+             COALESCE((
+               SELECT SUM(bri.qty_pak)
+               FROM bs_return_items bri
+               INNER JOIN bs_returns br2 ON br2.id = bri.bs_return_id
+               WHERE br2.trip_id = ?
+             ), 0) AS total_qty
+      FROM bs_returns br
+      WHERE br.trip_id = ?
+      ''',
+      [tripId, tripId],
     );
     final dmgRow = await db.rawQuery(
       '''
@@ -516,9 +735,17 @@ class LocalFinanceRepository implements FinanceRepository {
     );
     final pendingTransferRow = await db.rawQuery(
       '''
-      SELECT COUNT(*) AS cnt
+      SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total
       FROM payments
       WHERE trip_id = ? AND method = 'bank_transfer' AND validation_status = 'pending'
+      ''',
+      [tripId],
+    );
+    final confirmedTransferRow = await db.rawQuery(
+      '''
+      SELECT COALESCE(SUM(amount), 0) AS total
+      FROM payments
+      WHERE trip_id = ? AND method = 'bank_transfer' AND validation_status = 'confirmed'
       ''',
       [tripId],
     );
@@ -535,11 +762,15 @@ class LocalFinanceRepository implements FinanceRepository {
     final totalHpp = (hppRow.first['total'] as int?) ?? 0;
     final grossProfit = grossRevenue - totalHpp;
     final bsVariance = (bsVarRow.first['total'] as int?) ?? 0;
-    final totalBsRet = (bsRetRow.first['total'] as int?) ?? 0;
+    final totalBsRet = (bsRetRow.first['total_val'] as int?) ?? 0;
+    final totalBsQty = (bsRetRow.first['total_qty'] as int?) ?? 0;
     final dmgCost = (dmgRow.first['total'] as int?) ?? 0;
     final netProfit = grossProfit + bsVariance - expenses;
 
     final bsRecap = await _queryBsRecapForTrip(db, tripId);
+    final bsDetailed = await _queryBsDetailedItems(db, tripId);
+    final storeDebts = await _queryStoreDebts(db, tripId);
+    final remainingStocks = await _queryRemainingTripStock(db, tripId);
 
     return TripReconciliationReport(
       tripId: tripId,
@@ -554,15 +785,22 @@ class LocalFinanceRepository implements FinanceRepository {
       totalHpp: totalHpp,
       grossProfit: grossProfit,
       bsVarianceTotal: bsVariance,
+      totalBsQtyPak: totalBsQty,
       totalBsReturnValue: totalBsRet,
       transitDamageCost: dmgCost,
       crewCommission: 0,
       netProfit: netProfit,
       pendingTransferCount: (pendingTransferRow.first['cnt'] as int?) ?? 0,
+      pendingTransferTotal: (pendingTransferRow.first['total'] as int?) ?? 0,
+      confirmedTransferTotal:
+          (confirmedTransferRow.first['total'] as int?) ?? 0,
       pendingSyncCount: (pendingSyncRow.first['cnt'] as int?) ?? 0,
       closedAt: tripRow['closed_at'] as String?,
       isSnapshotLocked: false,
       bsRecap: bsRecap,
+      bsDetailedItems: bsDetailed,
+      storeDebts: storeDebts,
+      remainingStocks: remainingStocks,
     );
   }
 
@@ -592,9 +830,17 @@ class LocalFinanceRepository implements FinanceRepository {
         final s = snapRows.first;
         final pendingTransferRow = await db.rawQuery(
           '''
-          SELECT COUNT(*) AS cnt
+          SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total
           FROM payments
           WHERE trip_id = ? AND method = 'bank_transfer' AND validation_status = 'pending'
+          ''',
+          [tripId],
+        );
+        final confirmedTransferRow = await db.rawQuery(
+          '''
+          SELECT COALESCE(SUM(amount), 0) AS total
+          FROM payments
+          WHERE trip_id = ? AND method = 'bank_transfer' AND validation_status = 'confirmed'
           ''',
           [tripId],
         );
@@ -618,9 +864,47 @@ class LocalFinanceRepository implements FinanceRepository {
           [tripId],
         );
         final bsRetRow = await db.rawQuery(
-          'SELECT COALESCE(SUM(total_bs_value), 0) AS total FROM bs_returns WHERE trip_id = ?',
-          [tripId],
+          '''
+          SELECT COALESCE(SUM(br.total_bs_value), 0) AS total_val,
+                 COALESCE((
+                   SELECT SUM(bri.qty_pak)
+                   FROM bs_return_items bri
+                   INNER JOIN bs_returns br2 ON br2.id = bri.bs_return_id
+                   WHERE br2.trip_id = ?
+                 ), 0) AS total_qty
+          FROM bs_returns br
+          WHERE br.trip_id = ?
+          ''',
+          [tripId, tripId],
         );
+        final bsDetailed = await _queryBsDetailedItems(db, tripId);
+        final remainingStocks = await _queryRemainingTripStock(db, tripId);
+
+        List<StoreDebtSummaryLine>? snapshotDebts;
+        final auditRows = await db.query(
+          'audit_logs',
+          columns: ['after_json'],
+          where: "action = 'trip_close' AND target_type = 'trip' AND target_id = ?",
+          whereArgs: [tripId],
+          orderBy: 'id DESC',
+          limit: 1,
+        );
+        if (auditRows.isNotEmpty) {
+          final rawAfter = auditRows.first['after_json'] as String?;
+          if (rawAfter != null && rawAfter.isNotEmpty) {
+            try {
+              final decoded = jsonDecode(rawAfter) as Map<String, dynamic>;
+              final debtsList = decoded['store_debts'] as List<dynamic>?;
+              if (debtsList != null) {
+                snapshotDebts = debtsList
+                    .whereType<Map<String, dynamic>>()
+                    .map(StoreDebtSummaryLine.fromJson)
+                    .toList();
+              }
+            } catch (_) {}
+          }
+        }
+        snapshotDebts ??= await _queryStoreDebts(db, tripId);
 
         return TripReconciliationReport(
           tripId: tripId,
@@ -635,17 +919,25 @@ class LocalFinanceRepository implements FinanceRepository {
           totalHpp: s['total_hpp'] as int,
           grossProfit: s['gross_profit'] as int,
           bsVarianceTotal: s['bs_variance_total'] as int,
-          totalBsReturnValue: (bsRetRow.first['total'] as int?) ?? 0,
+          totalBsQtyPak: (bsRetRow.first['total_qty'] as int?) ?? 0,
+          totalBsReturnValue: (bsRetRow.first['total_val'] as int?) ?? 0,
           transitDamageCost: (dmgRow.first['total'] as int?) ?? 0,
           crewCommission: s['crew_commission'] as int,
           netProfit: s['net_profit'] as int,
           reconciliationNote: s['reconciliation_note'] as String?,
           pendingTransferCount:
               (pendingTransferRow.first['cnt'] as int?) ?? 0,
+          pendingTransferTotal:
+              (pendingTransferRow.first['total'] as int?) ?? 0,
+          confirmedTransferTotal:
+              (confirmedTransferRow.first['total'] as int?) ?? 0,
           pendingSyncCount: (pendingSyncRow.first['cnt'] as int?) ?? 0,
           closedAt: s['closed_at'] as String?,
           isSnapshotLocked: true,
           bsRecap: bsList,
+          bsDetailedItems: bsDetailed,
+          storeDebts: snapshotDebts,
+          remainingStocks: remainingStocks,
         );
       }
     }
@@ -741,6 +1033,11 @@ class LocalFinanceRepository implements FinanceRepository {
           'kas_wajib_setor': live.kasWajibSetor,
           'crew_commission': crewCommission,
           'net_profit': netProfit,
+          'total_bs_qty_pak': live.totalBsQtyPak,
+          'total_bs_value': live.totalBsReturnValue,
+          'total_store_debt': live.totalStoreDebtOutstanding,
+          'total_remaining_pak': live.totalRemainingPak,
+          'store_debts': live.storeDebts.map((d) => d.toJson()).toList(),
         }),
         'device_id': session.deviceId,
         'created_at': nowIso,

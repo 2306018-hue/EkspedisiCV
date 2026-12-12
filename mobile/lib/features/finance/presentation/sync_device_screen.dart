@@ -145,7 +145,9 @@ class _SyncDeviceScreenState extends ConsumerState<SyncDeviceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           StatusPill(
                             label: info.isPrimaryWriter
@@ -158,7 +160,6 @@ class _SyncDeviceScreenState extends ConsumerState<SyncDeviceScreen> {
                                 ? Icons.verified_user_outlined
                                 : Icons.visibility_outlined,
                           ),
-                          const SizedBox(width: 8),
                           StatusPill(
                             label: info.isOnline ? 'Online' : 'Offline',
                             tone: info.isOnline

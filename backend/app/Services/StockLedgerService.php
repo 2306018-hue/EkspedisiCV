@@ -259,6 +259,17 @@ class StockLedgerService
                 throw new DomainRuleException('Perjalanan yang sudah ditutup tidak dapat diaktifkan kembali.', 422, 'TRIP_CLOSED');
             }
 
+            $totalLoadedPak = (int) StockMutation::where('trip_id', $lockedTrip->id)
+                ->selectRaw("COALESCE(SUM(CASE WHEN direction = 'in' THEN qty_pak ELSE -qty_pak END), 0) as bal")
+                ->value('bal');
+            if ($totalLoadedPak <= 0) {
+                throw new DomainRuleException(
+                    'Belum ada barang dimuat ke mobil. Lakukan pembelian gudang / muat barang terlebih dahulu sebelum memulai perjalanan.',
+                    422,
+                    'EMPTY_TRIP_STOCK'
+                );
+            }
+
             $lockedTrip->update([
                 'status' => 'active',
                 'started_at' => $lockedTrip->started_at ?? now(),

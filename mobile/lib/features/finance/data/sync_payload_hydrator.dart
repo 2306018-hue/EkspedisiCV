@@ -78,6 +78,7 @@ abstract final class SyncPayloadHydrator {
             'warehouse_id': p['warehouse_id'],
             'warehouse_code': p['warehouse_code'],
             'name': p['name'],
+            'description': p['description'],
             'pak_per_bal': p['pak_per_bal'],
             'pak_per_dus': p['pak_per_dus'],
             'default_modal_pak': p['default_modal_pak'],

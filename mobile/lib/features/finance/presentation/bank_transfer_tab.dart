@@ -521,7 +521,7 @@ class _TransferCollisionSheetState
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        'Mencatat pengembalian kas sebesar ${formatRupiah(widget.excessAmount)} ke toko (mengurangi tunai bersih T_lama).',
+                        'Mencatat pengembalian kas sebesar ${formatRupiah(widget.excessAmount)} ke toko (mengurangi tunai bersih pelunasan piutang).',
                         style: AppTypography.metadata(context),
                       ),
                     ),

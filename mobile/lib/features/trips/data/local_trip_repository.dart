@@ -513,6 +513,21 @@ class LocalTripRepository implements TripRepository {
         );
       }
 
+      final stockCheck = await txn.rawQuery(
+        '''
+        SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN qty_pak ELSE -qty_pak END), 0) AS bal
+        FROM stock_mutations
+        WHERE trip_id = ?
+        ''',
+        [tripId],
+      );
+      final totalLoadedPak = (stockCheck.first['bal'] as int?) ?? 0;
+      if (totalLoadedPak <= 0) {
+        throw const TripValidationException(
+          'Belum ada barang dimuat ke mobil. Pindai nota gudang (OCR) atau input pembelian manual terlebih dahulu sebelum memberangkatkan konvoi.',
+        );
+      }
+
       await txn.update(
         'trips',
         {

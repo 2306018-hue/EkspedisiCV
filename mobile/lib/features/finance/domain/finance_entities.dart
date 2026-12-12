@@ -141,6 +141,117 @@ class BsWarehouseRecapGroup {
   };
 }
 
+class BsDetailedItemLine {
+  const BsDetailedItemLine({
+    this.productId,
+    this.productCode,
+    required this.productName,
+    this.pakPerBal,
+    required this.categoryName,
+    required this.warehouseName,
+    required this.storeName,
+    required this.qtyPak,
+    required this.totalValue,
+    this.notes,
+  });
+
+  final int? productId;
+  final String? productCode;
+  final String productName;
+  final int? pakPerBal;
+  final String categoryName;
+  final String warehouseName;
+  final String storeName;
+  final int qtyPak;
+  final int totalValue;
+  final String? notes;
+
+  String get packSizeLabel =>
+      (pakPerBal != null && pakPerBal! > 0) ? 'Isi $pakPerBal/Bal' : 'Campur/Umum';
+}
+
+class StoreDebtSummaryLine {
+  const StoreDebtSummaryLine({
+    required this.storeId,
+    required this.storeCode,
+    required this.storeName,
+    required this.unpaidInvoiceCount,
+    required this.tripNewDebt,
+    required this.totalOutstandingDebt,
+    required this.overdueDebt,
+    this.nearestDueDate,
+  });
+
+  final int storeId;
+  final String storeCode;
+  final String storeName;
+  final int unpaidInvoiceCount;
+  final int tripNewDebt;
+  final int totalOutstandingDebt;
+  final int overdueDebt;
+  final String? nearestDueDate;
+
+  bool get hasOverdue => overdueDebt > 0;
+
+  factory StoreDebtSummaryLine.fromJson(Map<String, dynamic> map) {
+    return StoreDebtSummaryLine(
+      storeId: (map['store_id'] as int?) ?? 0,
+      storeCode: (map['store_code'] as String?) ?? '-',
+      storeName: (map['store_name'] as String?) ?? '-',
+      unpaidInvoiceCount: (map['unpaid_invoice_count'] as int?) ?? 0,
+      tripNewDebt: (map['trip_new_debt'] as int?) ?? 0,
+      totalOutstandingDebt: (map['total_outstanding_debt'] as int?) ?? 0,
+      overdueDebt: (map['overdue_debt'] as int?) ?? 0,
+      nearestDueDate: map['nearest_due_date'] as String?,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'store_id': storeId,
+    'store_code': storeCode,
+    'store_name': storeName,
+    'unpaid_invoice_count': unpaidInvoiceCount,
+    'trip_new_debt': tripNewDebt,
+    'total_outstanding_debt': totalOutstandingDebt,
+    'overdue_debt': overdueDebt,
+    'nearest_due_date': nearestDueDate,
+  };
+}
+
+class RemainingVehicleQty {
+  const RemainingVehicleQty({
+    required this.vehicleId,
+    required this.vehicleCode,
+    required this.vehicleName,
+    required this.qtyPak,
+  });
+
+  final int vehicleId;
+  final String vehicleCode;
+  final String vehicleName;
+  final int qtyPak;
+}
+
+class RemainingTripStockItem {
+  const RemainingTripStockItem({
+    required this.productId,
+    required this.productCode,
+    required this.productName,
+    required this.pakPerBal,
+    required this.totalQtyPak,
+    required this.hppValueTotal,
+    required this.vehicleBreakdown,
+  });
+
+  final int productId;
+  final String productCode;
+  final String productName;
+  final int pakPerBal;
+  final int totalQtyPak;
+  final int hppValueTotal;
+  final List<RemainingVehicleQty> vehicleBreakdown;
+}
+
 class TripReconciliationReport {
   const TripReconciliationReport({
     required this.tripId,
@@ -155,16 +266,22 @@ class TripReconciliationReport {
     required this.totalHpp,
     required this.grossProfit,
     required this.bsVarianceTotal,
+    required this.totalBsQtyPak,
     required this.totalBsReturnValue,
     required this.transitDamageCost,
     required this.crewCommission,
     required this.netProfit,
     this.reconciliationNote,
     required this.pendingTransferCount,
+    this.pendingTransferTotal = 0,
+    this.confirmedTransferTotal = 0,
     required this.pendingSyncCount,
     this.closedAt,
     required this.isSnapshotLocked,
     required this.bsRecap,
+    this.bsDetailedItems = const [],
+    this.storeDebts = const [],
+    this.remainingStocks = const [],
   });
 
   final int tripId;
@@ -179,19 +296,32 @@ class TripReconciliationReport {
   final int totalHpp;
   final int grossProfit;
   final int bsVarianceTotal;
+  final int totalBsQtyPak;
   final int totalBsReturnValue;
   final int transitDamageCost;
   final int crewCommission;
   final int netProfit;
   final String? reconciliationNote;
   final int pendingTransferCount;
+  final int pendingTransferTotal;
+  final int confirmedTransferTotal;
   final int pendingSyncCount;
   final String? closedAt;
   final bool isSnapshotLocked;
   final List<BsWarehouseRecapGroup> bsRecap;
+  final List<BsDetailedItemLine> bsDetailedItems;
+  final List<StoreDebtSummaryLine> storeDebts;
+  final List<RemainingTripStockItem> remainingStocks;
 
   bool get isClosed => tripStatus == 'closed';
   int get netProfitBeforeCommission => grossProfit + bsVarianceTotal - totalExpenses;
+  int get totalStoreDebtOutstanding =>
+      storeDebts.fold(0, (s, d) => s + d.totalOutstandingDebt);
+  int get totalTripNewDebt => storeDebts.fold(0, (s, d) => s + d.tripNewDebt);
+  int get totalRemainingPak =>
+      remainingStocks.fold(0, (s, r) => s + r.totalQtyPak);
+  int get totalRemainingHppValue =>
+      remainingStocks.fold(0, (s, r) => s + r.hppValueTotal);
 }
 
 class ClosedTripSummaryItem {
