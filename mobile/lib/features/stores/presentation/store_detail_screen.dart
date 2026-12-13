@@ -55,12 +55,13 @@ class StoreDetailScreen extends ConsumerWidget {
   }) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.md,
@@ -311,14 +312,34 @@ class StoreDetailScreen extends ConsumerWidget {
                               fontSize: 12,
                             ),
                             tabs: [
-                              const Tab(text: 'Transaksi'),
-                              const Tab(text: 'Hutang'),
-                              Tab(
-                                text: store.hasDeposit
-                                    ? 'BS & Deposit'
-                                    : 'Retur BS',
+                              const Tab(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('Transaksi'),
+                                ),
                               ),
-                              const Tab(text: 'Harga Khusus'),
+                              const Tab(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('Hutang'),
+                                ),
+                              ),
+                              Tab(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    store.hasDeposit
+                                        ? 'BS & Deposit'
+                                        : 'Retur BS',
+                                  ),
+                                ),
+                              ),
+                              const Tab(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('Harga Khusus'),
+                                ),
+                              ),
                             ],
                           ),
                           const Divider(height: 1),
@@ -953,6 +974,7 @@ class _SpecialPriceFormSheetState
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<int>(
               initialValue: selectedProduct?.id,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Pilih Produk'),
               items: [
                 for (final p in products)

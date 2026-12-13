@@ -152,7 +152,7 @@ class _StoreListTabState extends ConsumerState<StoreListTab> {
                   AppSpacing.md,
                   AppSpacing.md,
                   AppSpacing.md,
-                  44,
+                  84,
                 ),
                 children: [
                   ResponsiveGrid(

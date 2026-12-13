@@ -108,17 +108,12 @@ class _StoreFormSheetState extends ConsumerState<StoreFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.existing == null ? 'Tambah Toko Baru' : 'Ubah Data Toko',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Kode toko & QR dibuat otomatis jika kode dikosongkan.',
-              style: AppTypography.metadata(context),
+            SheetHeader(
+              title: widget.existing == null
+                  ? 'Tambah Toko Baru'
+                  : 'Ubah Data Toko',
+              subtitle:
+                  'Kode toko & QR dibuat otomatis jika kode dikosongkan.',
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -134,43 +129,60 @@ class _StoreFormSheetState extends ConsumerState<StoreFormSheet> {
               controller: _ownerCtrl,
               enabled: isPrimaryWriter,
               decoration: const InputDecoration(
-                labelText: 'Nama Pemilik (Opsional)',
+                labelText: 'Nama Pemilik',
                 hintText: 'Contoh: Bu Siti',
+                helperText: 'Opsional',
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _codeCtrl,
-                    enabled: isPrimaryWriter,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Kode Toko (Opsional)',
-                      hintText: 'Otomatis',
-                    ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final codeField = TextField(
+                  controller: _codeCtrl,
+                  enabled: isPrimaryWriter,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Kode Toko',
+                    hintText: 'Otomatis',
+                    helperText: 'Opsional',
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneCtrl,
-                    enabled: isPrimaryWriter,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'No. HP (Opsional)',
-                    ),
+                );
+                final phoneField = TextField(
+                  controller: _phoneCtrl,
+                  enabled: isPrimaryWriter,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'No. HP',
+                    hintText: '08...',
+                    helperText: 'Opsional',
                   ),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 340) {
+                  return Column(
+                    children: [
+                      codeField,
+                      const SizedBox(height: AppSpacing.sm),
+                      phoneField,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: codeField),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: phoneField),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _addressCtrl,
               enabled: isPrimaryWriter,
               decoration: const InputDecoration(
-                labelText: 'Alamat / Patokan (Opsional)',
+                labelText: 'Alamat / Patokan',
+                helperText: 'Opsional',
               ),
             ),
             if (widget.existing != null) ...[
@@ -198,12 +210,27 @@ class _StoreFormSheetState extends ConsumerState<StoreFormSheet> {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: isPrimaryWriter
-                  ? 'Simpan Toko'
-                  : 'Terkunci (Mode Lihat)',
-              isLoading: _saving,
-              onPressed: isPrimaryWriter ? _save : null,
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Batal',
+                    variant: AppButtonVariant.secondary,
+                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: AppButton(
+                    label: isPrimaryWriter
+                        ? 'Simpan Toko'
+                        : 'Terkunci (Mode Lihat)',
+                    isLoading: _saving,
+                    onPressed: isPrimaryWriter ? _save : null,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

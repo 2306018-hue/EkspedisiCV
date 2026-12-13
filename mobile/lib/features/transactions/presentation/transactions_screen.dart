@@ -62,16 +62,24 @@ class TransactionsScreen extends ConsumerWidget {
                 labelColor: AppColors.primary,
                 unselectedLabelColor: AppColors.textSecondary,
                 indicatorColor: AppColors.primary,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
+                  fontSize: 12,
                 ),
                 unselectedLabelStyle: const TextStyle(
                   fontWeight: FontWeight.w500,
-                  fontSize: 12.5,
+                  fontSize: 12,
                 ),
-                tabs: tabs,
+                tabs: [
+                  for (final t in tabs)
+                    Tab(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(t.text ?? ''),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -189,7 +197,7 @@ class _InvoiceHistoryTabState extends ConsumerState<_InvoiceHistoryTab> {
                   AppSpacing.md,
                   AppSpacing.md,
                   AppSpacing.md,
-                  44,
+                  84,
                 ),
                 children: [
                   ResponsiveGrid(
@@ -242,12 +250,17 @@ class _InvoiceHistoryTabState extends ConsumerState<_InvoiceHistoryTab> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    inv.printedAt != null
-                                        ? 'Sudah Dicetak'
-                                        : 'Belum Dicetak',
-                                    style: AppTypography.metadata(context),
+                                  Expanded(
+                                    child: Text(
+                                      _formatInvoiceSubtitle(inv),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.metadata(context)
+                                          .copyWith(
+                                            fontFeatures: AppTypography.tabular,
+                                          ),
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
                                   MoneyText(
                                     amount: inv.netPayable,
                                     color: AppColors.primary,
@@ -266,6 +279,20 @@ class _InvoiceHistoryTabState extends ConsumerState<_InvoiceHistoryTab> {
         ),
       ],
     );
+  }
+  String _formatInvoiceSubtitle(TripInvoiceListItem inv) {
+    final timeStr = inv.createdAt.length >= 16
+        ? inv.createdAt.substring(11, 16)
+        : '';
+    final methodLabel = switch (inv.paymentMethod) {
+      'cash' => 'Tunai',
+      'bank_transfer' => 'Transfer',
+      _ => 'Piutang',
+    };
+    final printLabel = inv.printedAt != null ? 'Sudah Dicetak' : 'Belum Dicetak';
+    return timeStr.isNotEmpty
+        ? '$timeStr • $methodLabel • $printLabel'
+        : '$methodLabel • $printLabel';
   }
 }
 
@@ -331,7 +358,7 @@ class _ReceivablesQueueTab extends ConsumerWidget {
             AppSpacing.md,
             AppSpacing.md,
             AppSpacing.md,
-            44,
+            84,
           ),
           children: [
             ResponsiveGrid(
@@ -385,19 +412,22 @@ class _ReceivablesQueueTab extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Sisa Tagihan',
-                                  style: AppTypography.metadata(context),
-                                ),
-                                MoneyText(
-                                  amount: item.remainingDebt,
-                                  color: AppColors.danger,
-                                ),
-                              ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Sisa Tagihan',
+                                    style: AppTypography.metadata(context),
+                                  ),
+                                  MoneyText(
+                                    amount: item.remainingDebt,
+                                    color: AppColors.danger,
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             ElevatedButton.icon(
                               onPressed: canPay
                                   ? () => _openPayReceivable(

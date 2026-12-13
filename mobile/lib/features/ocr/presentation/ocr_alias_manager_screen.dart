@@ -335,12 +335,16 @@ class _AddAliasSheetState extends ConsumerState<_AddAliasSheet> {
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<int>(
               initialValue: _warehouseId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Gudang Pemasok'),
               items: [
                 for (final w in warehouses)
                   DropdownMenuItem(
                     value: w.id,
-                    child: Text('${w.code} — ${w.name}'),
+                    child: Text(
+                      '${w.code} — ${w.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (v) => setState(() => _warehouseId = v),
@@ -363,12 +367,16 @@ class _AddAliasSheetState extends ConsumerState<_AddAliasSheet> {
             const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int>(
               initialValue: _productId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Petakan ke Produk'),
               items: [
                 for (final p in products)
                   DropdownMenuItem(
                     value: p.id,
-                    child: Text('${p.code} — ${p.name}'),
+                    child: Text(
+                      '${p.code} — ${p.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (v) => setState(() => _productId = v),
@@ -474,6 +482,7 @@ KRP KCA ORI 4 Bal 2800''',
                 const SizedBox(height: AppSpacing.sm),
                 DropdownButtonFormField<int>(
                   initialValue: selectedWhId,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Gudang (Kamus Alias Beku)',
                   ),
@@ -481,7 +490,10 @@ KRP KCA ORI 4 Bal 2800''',
                     for (final w in warehouses)
                       DropdownMenuItem(
                         value: w.id,
-                        child: Text('${w.code} — ${w.name}'),
+                        child: Text(
+                          '${w.code} — ${w.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (v) => setState(() => _warehouseId = v),

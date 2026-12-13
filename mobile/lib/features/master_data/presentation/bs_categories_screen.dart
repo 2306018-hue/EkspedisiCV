@@ -271,14 +271,10 @@ class _BsCategoryFormSheetState extends ConsumerState<_BsCategoryFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.existing == null
+            SheetHeader(
+              title: widget.existing == null
                   ? 'Tambah Kategori BS'
                   : 'Ubah Kategori BS',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -287,7 +283,7 @@ class _BsCategoryFormSheetState extends ConsumerState<_BsCategoryFormSheet> {
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(
                 labelText: 'Kode Kategori',
-                hintText: 'Contoh: BS-BASAH',
+                hintText: 'Contoh: BS-ISI-6',
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -296,7 +292,7 @@ class _BsCategoryFormSheetState extends ConsumerState<_BsCategoryFormSheet> {
               enabled: isPrimaryWriter,
               decoration: const InputDecoration(
                 labelText: 'Nama Kategori BS',
-                hintText: 'Contoh: Kemasan Basah / Rusak',
+                hintText: 'Contoh: BS Isi 6',
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -312,18 +308,25 @@ class _BsCategoryFormSheetState extends ConsumerState<_BsCategoryFormSheet> {
             const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int?>(
               initialValue: selectedWhId,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Gudang Tujuan Default (Opsional)',
               ),
               items: [
                 const DropdownMenuItem<int?>(
                   value: null,
-                  child: Text('Pilih nanti saat retur'),
+                  child: Text(
+                    'Pilih nanti saat retur',
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 for (final w in warehouses)
                   DropdownMenuItem<int?>(
                     value: w.id,
-                    child: Text('${w.code} — ${w.name}'),
+                    child: Text(
+                      '${w.code} — ${w.name}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged:

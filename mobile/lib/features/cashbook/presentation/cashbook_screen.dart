@@ -113,19 +113,19 @@ class CashbookScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 6),
                                 _CashLine(
-                                  label: 'Tunai Nota Baru (T_baru)',
+                                  label: 'Tunai Nota Baru',
                                   amount: summary.cashNewInvoices,
                                   color: AppColors.success,
                                 ),
                                 const SizedBox(height: 6),
                                 _CashLine(
-                                  label: 'Tunai Piutang Lama (T_lama)',
+                                  label: 'Pelunasan Piutang Lama',
                                   amount: summary.cashOldReceivables,
                                   color: AppColors.success,
                                 ),
                                 const SizedBox(height: 6),
                                 _CashLine(
-                                  label: 'Biaya Jalan (E)',
+                                  label: 'Biaya Operasional Jalan',
                                   amount: -summary.totalExpenses,
                                   color: AppColors.danger,
                                 ),

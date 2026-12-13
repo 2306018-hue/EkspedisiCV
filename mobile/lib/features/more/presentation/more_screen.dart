@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,17 +45,10 @@ class MoreScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Belum Ada Perjalanan Aktif',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Buat perjalanan terlebih dahulu di tab Beranda sebelum mencatat pembelian gudang.',
-                  style: AppTypography.metadata(ctx),
+                const SheetHeader(
+                  title: 'Belum Ada Perjalanan Aktif',
+                  subtitle:
+                      'Buat perjalanan terlebih dahulu di tab Beranda sebelum mencatat pembelian gudang.',
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
@@ -104,17 +98,9 @@ class MoreScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Pembelian Gudang',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Pilih cara pencatatan pembelian dari gudang pemasok:',
-                style: AppTypography.metadata(ctx),
+              const SheetHeader(
+                title: 'Pembelian Gudang',
+                subtitle: 'Pilih cara pencatatan pembelian dari gudang pemasok:',
               ),
               const SizedBox(height: AppSpacing.md),
               AppButton(
@@ -226,85 +212,119 @@ class MoreScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Status Penyimpanan & Perangkat',
+                          'Status Perangkat',
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         _InfoRow(
-                          label: 'Lingkungan',
-                          value: state.health.isWebMode
-                              ? 'Pratinjau Web'
-                              : 'Android Offline',
-                        ),
-                        const Divider(height: 18),
-                        _InfoRow(
-                          label: 'Basis Data Lokal',
-                          value: '${state.health.tableCount} tabel siap',
-                        ),
-                        const Divider(height: 18),
-                        _InfoRow(
                           label: 'ID Perangkat',
                           value: shortDeviceId,
                         ),
                         const Divider(height: 18),
-                        Text(
-                          'Status Pencatat',
-                          style: AppTypography.metadata(context),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(
-                                value: true,
-                                label: Text('HP Utama'),
-                                icon: Icon(Icons.smartphone),
-                              ),
-                              ButtonSegment(
-                                value: false,
-                                label: Text('Mode Lihat'),
-                                icon: Icon(Icons.visibility_outlined),
-                              ),
-                            ],
-                            selected: {state.isPrimaryWriter},
-                            onSelectionChanged: (selected) {
-                              ref
-                                  .read(appSessionProvider.notifier)
-                                  .setPreviewPrimaryWriter(selected.first);
-                            },
-                          ),
+                        _InfoRow(
+                          label: 'Peran Perangkat',
+                          value: state.isPrimaryWriter
+                              ? 'HP Utama Pencatat'
+                              : 'Mode Lihat (Read-Only)',
                         ),
                         const Divider(height: 18),
-                        Text(
-                          'Status Koneksi (Simulasi)',
-                          style: AppTypography.metadata(context),
+                        _InfoRow(
+                          label: 'Antrean Kirim',
+                          value: state.health.pendingSyncCount == 0
+                              ? 'Semua Tersinkron'
+                              : '${state.health.pendingSyncCount} data menunggu',
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(
-                                value: true,
-                                label: Text('Online'),
-                                icon: Icon(Icons.wifi),
-                              ),
-                              ButtonSegment(
-                                value: false,
-                                label: Text('Offline'),
-                                icon: Icon(Icons.wifi_off),
-                              ),
-                            ],
-                            selected: {state.isOnline},
-                            onSelectionChanged: (selected) {
-                              ref
-                                  .read(appSessionProvider.notifier)
-                                  .setPreviewOnlineStatus(selected.first);
-                            },
+                        if (!kReleaseMode) ...[
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Lingkungan',
+                            value: state.health.isWebMode
+                                ? 'Pratinjau Web'
+                                : 'Android Offline',
                           ),
-                        ),
+                          const Divider(height: 18),
+                          _InfoRow(
+                            label: 'Basis Data Lokal',
+                            value: '${state.health.tableCount} tabel siap',
+                          ),
+                          const Divider(height: 18),
+                          Text(
+                            'Status Pencatat',
+                            style: AppTypography.metadata(context),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<bool>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text(
+                                    'HP Utama',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  icon: Icon(Icons.smartphone, size: 18),
+                                ),
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text(
+                                    'Mode Lihat',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  icon: Icon(Icons.visibility_outlined, size: 18),
+                                ),
+                              ],
+                              selected: {state.isPrimaryWriter},
+                              onSelectionChanged: (selected) {
+                                ref
+                                    .read(appSessionProvider.notifier)
+                                    .setPreviewPrimaryWriter(selected.first);
+                              },
+                            ),
+                          ),
+                          const Divider(height: 18),
+                          Text(
+                            'Status Koneksi (Simulasi)',
+                            style: AppTypography.metadata(context),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<bool>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text(
+                                    'Online',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  icon: Icon(Icons.wifi, size: 18),
+                                ),
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text(
+                                    'Offline',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  icon: Icon(Icons.wifi_off, size: 18),
+                                ),
+                              ],
+                              selected: {state.isOnline},
+                              onSelectionChanged: (selected) {
+                                ref
+                                    .read(appSessionProvider.notifier)
+                                    .setPreviewOnlineStatus(selected.first);
+                              },
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

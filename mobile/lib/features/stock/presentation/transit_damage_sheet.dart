@@ -166,12 +166,13 @@ class _TransitDamageSheetState extends ConsumerState<TransitDamageSheet> {
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<int>(
               initialValue: _vehicleId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Pilih Mobil'),
               items: [
                 for (final v in widget.trip.vehicles)
                   DropdownMenuItem(
                     value: v.vehicleId,
-                    child: Text(v.vehicleName),
+                    child: Text(v.vehicleName, overflow: TextOverflow.ellipsis),
                   ),
               ],
               onChanged: (v) => setState(() {
@@ -182,6 +183,7 @@ class _TransitDamageSheetState extends ConsumerState<TransitDamageSheet> {
             const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int>(
               initialValue: selectedProduct?.productId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Pilih Produk'),
               items: [
                 for (final p in availableInVehicle)

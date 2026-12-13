@@ -3,19 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/design_system/design_system.dart';
 import 'app_session_provider.dart';
 
-/// Compact 1-row persistent top status strip with MJ brand badge, Mode Lihat banner,
-/// and optional bottom-navigation hide toggle.
+/// Compact 1-row persistent top status strip with MJ brand badge and Mode Lihat banner.
 class TopStatusBar extends StatelessWidget {
   const TopStatusBar({
     super.key,
     required this.state,
-    this.isNavHidden = false,
-    this.onToggleNav,
   });
 
   final AppShellState state;
-  final bool isNavHidden;
-  final VoidCallback? onToggleNav;
 
   @override
   Widget build(BuildContext context) {
@@ -101,36 +96,6 @@ class TopStatusBar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onToggleNav != null) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: isNavHidden
-                      ? 'Tampilkan Menu Bawah'
-                      : 'Sembunyikan Menu Bawah',
-                  child: InkWell(
-                    onTap: onToggleNav,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.canvas,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Icon(
-                        isNavHidden
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

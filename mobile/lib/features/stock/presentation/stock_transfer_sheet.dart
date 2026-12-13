@@ -181,12 +181,13 @@ class _StockTransferSheetState extends ConsumerState<StockTransferSheet> {
             else ...[
               DropdownButtonFormField<int>(
                 initialValue: _fromVehicleId,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Dari Mobil Asal'),
                 items: [
                   for (final v in widget.trip.vehicles)
                     DropdownMenuItem(
                       value: v.vehicleId,
-                      child: Text(v.vehicleName),
+                      child: Text(v.vehicleName, overflow: TextOverflow.ellipsis),
                     ),
                 ],
                 onChanged: (v) => setState(() {
@@ -197,12 +198,13 @@ class _StockTransferSheetState extends ConsumerState<StockTransferSheet> {
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 initialValue: _toVehicleId,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Ke Mobil Tujuan'),
                 items: [
                   for (final v in widget.trip.vehicles)
                     DropdownMenuItem(
                       value: v.vehicleId,
-                      child: Text(v.vehicleName),
+                      child: Text(v.vehicleName, overflow: TextOverflow.ellipsis),
                     ),
                 ],
                 onChanged: (v) => setState(() => _toVehicleId = v),
@@ -210,6 +212,7 @@ class _StockTransferSheetState extends ConsumerState<StockTransferSheet> {
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
                 initialValue: selectedProduct?.productId,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Pilih Produk di Mobil Asal',
                 ),
