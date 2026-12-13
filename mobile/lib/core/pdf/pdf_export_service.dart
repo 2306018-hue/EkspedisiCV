@@ -5,7 +5,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../features/finance/domain/finance_entities.dart';
 import '../../features/pos/domain/pos_entities.dart';
+import '../../features/pos/presentation/thermal_receipt_widget.dart';
 import '../../features/stock/domain/stock_entities.dart';
 import '../../features/warehouse_purchase/domain/purchase_entities.dart';
 import '../design_system/design_system.dart';
@@ -31,10 +33,12 @@ abstract final class PdfExportService {
 
   static Future<void> _presentPdf(
     String filename,
-    Future<Uint8List> Function(PdfPageFormat format) builder,
-  ) async {
+    Future<Uint8List> Function(PdfPageFormat format) builder, {
+    PdfPageFormat format = PdfPageFormat.a4,
+  }) async {
     await Printing.layoutPdf(
       name: filename,
+      format: format,
       onLayout: builder,
     );
   }
@@ -42,6 +46,15 @@ abstract final class PdfExportService {
   static Future<pw.MemoryImage?> _loadLogoImage() async {
     try {
       final data = await rootBundle.load('assets/images/splash_logo.png');
+      return pw.MemoryImage(data.buffer.asUint8List());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<pw.MemoryImage?> _loadThermalLogoImage() async {
+    try {
+      final data = await rootBundle.load('assets/images/thermal_logo_mono.png');
       return pw.MemoryImage(data.buffer.asUint8List());
     } catch (_) {
       return null;
@@ -110,7 +123,7 @@ abstract final class PdfExportService {
                     ),
                   ),
                   pw.Text(
-                    'Distribusi Makanan Ringan • Leles, Kabupaten Garut',
+                    'Distribusi Makanan Ringan - Leles, Kabupaten Garut',
                     style: pw.TextStyle(
                       font: pw.Font.helvetica(),
                       fontSize: 9.5,
@@ -189,7 +202,7 @@ abstract final class PdfExportService {
           pw.Text(
             value,
             style: pw.TextStyle(
-              font: bold ? pw.Font.helveticaBold() : pw.Font.courierBold(),
+              font: bold ? pw.Font.helveticaBold() : pw.Font.helvetica(),
               fontSize: bold ? 10.5 : 9.5,
               color: valueColor ?? _ink,
             ),
@@ -270,7 +283,7 @@ abstract final class PdfExportService {
           for (final item in r.items)
             pw.TableRow(
               children: [
-                _cell('${item.productCode} — ${item.productName}'),
+                _cell('${item.productCode} - ${item.productName}'),
                 _cell(
                   formatPakWithBal(item.qtyPakTotal, item.pakPerBal),
                   align: pw.TextAlign.right,
@@ -388,27 +401,229 @@ abstract final class PdfExportService {
     ];
   }
 
-  static Future<void> exportStoreInvoicePdf(InvoiceReceiptData receipt) async {
-    final logoImage = await _loadLogoImage();
-    await _presentPdf('Nota_${receipt.invoiceNo}.pdf', (format) async {
-      final doc = pw.Document();
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: format,
-          margin: const pw.EdgeInsets.all(24),
-          header: (_) => _buildLetterhead(
-            docTitle: 'NOTA PENJUALAN TOKO',
-            docSubtitle: receipt.invoiceNo,
-            logoImage: logoImage,
-          ),
-          build: (_) => [
-            pw.SizedBox(height: 12),
-            ..._buildInvoiceWidgets(receipt),
-          ],
+  static pw.Widget _thermalRow(
+    String left,
+    String right, {
+    bool bold = false,
+    double fontSize = 7.5,
+  }) {
+    final style = pw.TextStyle(
+      font: bold ? pw.Font.courierBold() : pw.Font.courier(),
+      fontSize: fontSize,
+      color: PdfColors.black,
+    );
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 1),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(child: pw.Text(left, style: style)),
+          pw.SizedBox(width: 4),
+          pw.Text(right, style: style),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _thermalDashed({bool doubleLine = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 3),
+      child: pw.Text(
+        doubleLine
+            ? '================================'
+            : '--------------------------------',
+        style: pw.TextStyle(
+          font: doubleLine ? pw.Font.courierBold() : pw.Font.courier(),
+          fontSize: 7.0,
+          color: PdfColors.black,
         ),
-      );
-      return doc.save();
-    });
+      ),
+    );
+  }
+
+  static Future<void> exportStoreInvoicePdf(InvoiceReceiptData receipt) async {
+    final monoLogo = await _loadThermalLogoImage();
+    final kasirLabel = receipt.vehicleCode.isNotEmpty
+        ? '${receipt.cashierName} (${receipt.vehicleCode})'
+        : receipt.cashierName;
+    final isPaid =
+        receipt.paymentStatus == 'paid' && receipt.remainingDebt == 0;
+    final payLabel = switch (receipt.paymentMethod) {
+      'cash' => 'Tunai',
+      'bank_transfer' => 'Transfer Bank',
+      _ => 'Piutang',
+    };
+
+    var heightMm = 114.0 + (receipt.items.length * 10.5);
+    if (receipt.bsItems.isNotEmpty) {
+      heightMm += 8.0 + (receipt.bsItems.length * 6.5);
+    }
+    if (receipt.bsDeductionTotal > 0) heightMm += 4.5;
+    if (receipt.depositUsed > 0) heightMm += 4.5;
+    if (receipt.changeAmount > 0) heightMm += 4.5;
+    if (receipt.revisionCashRefund > 0) heightMm += 4.5;
+    if (receipt.remainingDebt > 0) heightMm += 9.0;
+    if (receipt.excessToDeposit > 0) heightMm += 4.5;
+    heightMm += 14.0;
+
+    final thermalFormat = PdfPageFormat(
+      58 * PdfPageFormat.mm,
+      heightMm * PdfPageFormat.mm,
+      marginAll: 3 * PdfPageFormat.mm,
+    );
+
+    final monoRegular = pw.Font.courier();
+    final monoBold = pw.Font.courierBold();
+    final baseStyle = pw.TextStyle(
+      font: monoRegular,
+      fontSize: 7.5,
+      color: PdfColors.black,
+    );
+    final boldStyle = pw.TextStyle(
+      font: monoBold,
+      fontSize: 7.5,
+      color: PdfColors.black,
+    );
+
+    await _presentPdf(
+      'Nota_${receipt.invoiceNo}.pdf',
+      format: thermalFormat,
+      (format) async {
+        final doc = pw.Document();
+        doc.addPage(
+          pw.Page(
+            pageFormat: thermalFormat,
+            build: (_) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                if (monoLogo != null)
+                  pw.Center(
+                    child: pw.Container(
+                      height: 36,
+                      margin: const pw.EdgeInsets.only(bottom: 4),
+                      child: pw.Image(monoLogo, fit: pw.BoxFit.contain),
+                    ),
+                  ),
+                pw.Text(
+                  'CV MADI JAYA',
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                    font: monoBold,
+                    fontSize: 10.5,
+                    color: PdfColors.black,
+                  ),
+                ),
+                pw.Text(
+                  'Distribusi Snack - Leles, Garut',
+                  textAlign: pw.TextAlign.center,
+                  style: baseStyle,
+                ),
+                _thermalDashed(),
+                pw.Text('No   : ${receipt.invoiceNo}', style: baseStyle),
+                pw.Text(
+                  'Tgl  : ${formatThermalDateTime(receipt.createdAt)}',
+                  style: baseStyle,
+                ),
+                pw.Text('Kasir: $kasirLabel', style: baseStyle),
+                pw.Text(
+                  'Toko : ${receipt.storeName} (${receipt.storeCode})',
+                  style: baseStyle,
+                ),
+                _thermalDashed(),
+                for (var i = 0; i < receipt.items.length; i++) ...[
+                  if (i > 0) pw.SizedBox(height: 3),
+                  pw.Text(receipt.items[i].productName, style: boldStyle),
+                  _thermalRow(
+                    '${formatThermalItemQty(receipt.items[i])} x ${formatNumberId(receipt.items[i].sellPricePak)}',
+                    formatNumberId(receipt.items[i].subtotal),
+                    bold: true,
+                  ),
+                ],
+                if (receipt.bsItems.isNotEmpty) ...[
+                  _thermalDashed(),
+                  pw.Text('Retur BS:', style: boldStyle),
+                  for (final bs in receipt.bsItems)
+                    _thermalRow(
+                      '${bs.categoryName} (${bs.qtyPak} Pak)',
+                      '-${formatNumberId(bs.subtotalValue)}',
+                    ),
+                ],
+                _thermalDashed(),
+                _thermalRow('Subtotal', formatNumberId(receipt.grossTotal)),
+                if (receipt.bsDeductionTotal > 0)
+                  _thermalRow(
+                    'Potongan BS',
+                    '-${formatNumberId(receipt.bsDeductionTotal)}',
+                  ),
+                if (receipt.depositUsed > 0)
+                  _thermalRow(
+                    'Pakai Deposit',
+                    '-${formatNumberId(receipt.depositUsed)}',
+                  ),
+                _thermalDashed(doubleLine: true),
+                _thermalRow(
+                  'TOTAL TAGIHAN',
+                  formatNumberId(receipt.netPayable),
+                  bold: true,
+                  fontSize: 8.5,
+                ),
+                _thermalRow(
+                  payLabel,
+                  receipt.paymentMethod == 'cash' && receipt.cashReceived > 0
+                      ? formatNumberId(receipt.cashReceived)
+                      : formatNumberId(receipt.paidAmount),
+                ),
+                if (receipt.changeAmount > 0)
+                  _thermalRow(
+                    'Kembalian',
+                    formatNumberId(receipt.changeAmount),
+                  ),
+                if (receipt.revisionCashRefund > 0)
+                  _thermalRow(
+                    'Kembali Revisi',
+                    formatNumberId(receipt.revisionCashRefund),
+                  ),
+                if (receipt.remainingDebt > 0) ...[
+                  _thermalRow(
+                    'Sisa Piutang',
+                    formatNumberId(receipt.remainingDebt),
+                    bold: true,
+                  ),
+                  if (receipt.dueDate != null)
+                    _thermalRow(
+                      'Jatuh Tempo',
+                      formatThermalDateOnly(receipt.dueDate),
+                    ),
+                ],
+                if (receipt.excessToDeposit > 0)
+                  _thermalRow(
+                    'Masuk Deposit',
+                    formatNumberId(receipt.excessToDeposit),
+                  ),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  'Status: ${isPaid ? "LUNAS" : "BELUM LUNAS"}',
+                  style: boldStyle,
+                ),
+                _thermalDashed(),
+                pw.Text(
+                  'Terima kasih atas pesanan Anda',
+                  textAlign: pw.TextAlign.center,
+                  style: boldStyle,
+                ),
+                pw.Text(
+                  'Simpan nota ini sebagai bukti transaksi yang sah.',
+                  textAlign: pw.TextAlign.center,
+                  style: baseStyle,
+                ),
+              ],
+            ),
+          ),
+        );
+        return doc.save();
+      },
+    );
   }
 
   static List<pw.Widget> _buildWarehousePurchaseWidgets(
@@ -471,7 +686,7 @@ abstract final class PdfExportService {
           for (final item in detail.items)
             pw.TableRow(
               children: [
-                _cell('${item.productCode} — ${item.productName}'),
+                _cell('${item.productCode} - ${item.productName}'),
                 _cell(item.vehicleName),
                 _cell(
                   formatPakWithBal(item.qtyPakTotal, item.pakPerBal),
@@ -670,6 +885,229 @@ abstract final class PdfExportService {
               pw.SizedBox(height: 8),
               ..._buildWarehousePurchaseWidgets(purchases[i]),
             ],
+          ],
+        ),
+      );
+      return doc.save();
+    });
+  }
+
+  static Future<void> exportTripClosingReportPdf({
+    required TripReconciliationReport report,
+    required int effectiveCommission,
+    required int effectiveNetProfit,
+    String? noteOverride,
+  }) async {
+    final logoImage = await _loadLogoImage();
+    final effectiveNote = (noteOverride != null && noteOverride.trim().isNotEmpty)
+        ? noteOverride.trim()
+        : report.reconciliationNote;
+
+    await _presentPdf('Laporan_Selesai_${report.tripCode}.pdf', (format) async {
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: format,
+          margin: const pw.EdgeInsets.all(24),
+          header: (_) => _buildLetterhead(
+            docTitle: 'LAPORAN REKONSILIASI & TUTUP TRIP',
+            docSubtitle:
+                '${report.tripCode} | ${report.isClosed ? "TERKUNCI" : "BERJALAN"}',
+            logoImage: logoImage,
+          ),
+          build: (_) => [
+            pw.SizedBox(height: 10),
+            pw.Text(
+              '1. PERHITUNGAN KEUANGAN, KAS WAJIB SETOR & LABA',
+              style: pw.TextStyle(
+                font: pw.Font.helveticaBold(),
+                fontSize: 10.5,
+                color: _navy,
+              ),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: _surfaceAlt,
+                borderRadius: pw.BorderRadius.circular(6),
+                border: pw.Border.all(color: _border, width: 0.7),
+              ),
+              child: pw.Column(
+                children: [
+                  _summaryRow('Uang Jalan / Kas Awal', formatRupiah(report.openingCash)),
+                  _summaryRow('(+) Tunai Nota Baru', formatRupiah(report.cashNewInvoices)),
+                  _summaryRow('(+) Pelunasan Piutang Lama', formatRupiah(report.cashOldReceivables)),
+                  _summaryRow('(-) Biaya Operasional Jalan', formatRupiah(-report.totalExpenses)),
+                  pw.Divider(color: _border),
+                  _summaryRow(
+                    'KAS WAJIB SETOR',
+                    formatRupiah(report.kasWajibSetor),
+                    bold: true,
+                    valueColor: _navy,
+                  ),
+                  pw.SizedBox(height: 4),
+                  _summaryRow('Transfer Bank (Disetujui / Menunggu)', '${formatRupiah(report.confirmedTransferTotal)} / ${formatRupiah(report.pendingTransferTotal)}'),
+                  pw.Divider(color: _border),
+                  _summaryRow('Omzet Penjualan Kotor', formatRupiah(report.grossRevenue)),
+                  _summaryRow('(-) Total HPP Terjual', formatRupiah(-report.totalHpp)),
+                  _summaryRow('Laba Kotor Barang', formatRupiah(report.grossProfit), bold: true),
+                  _summaryRow('(+/-) Selisih Penebusan BS Gudang', formatRupiah(report.bsVarianceTotal)),
+                  _summaryRow('(-) Biaya Operasional Jalan', formatRupiah(-report.totalExpenses)),
+                  _summaryRow('(-) Komisi Kru (di luar kas mobil)', formatRupiah(-effectiveCommission)),
+                  _summaryRow(
+                    'LABA BERSIH PERJALANAN',
+                    formatRupiah(effectiveNetProfit),
+                    bold: true,
+                    valueColor: effectiveNetProfit >= 0 ? _success : _danger,
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              '2. CATATAN TOTAL BARANG BS (${report.totalBsQtyPak} Pak | ${formatRupiah(report.totalBsReturnValue)})',
+              style: pw.TextStyle(
+                font: pw.Font.helveticaBold(),
+                fontSize: 10.5,
+                color: _navy,
+              ),
+            ),
+            pw.SizedBox(height: 4),
+            if (report.bsDetailedItems.isEmpty)
+              pw.Text('Tidak ada retur BS pada perjalanan ini.', style: pw.TextStyle(fontSize: 9.5, color: _muted))
+            else
+              pw.Table(
+                border: pw.TableBorder.all(color: _border, width: 0.6),
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(1.4),
+                  1: const pw.FlexColumnWidth(2.6),
+                  2: const pw.FlexColumnWidth(2.0),
+                  3: const pw.FlexColumnWidth(1.0),
+                  4: const pw.FlexColumnWidth(1.5),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: _surfaceAlt),
+                    children: [
+                      _cell('Kemasan/Isi', bold: true),
+                      _cell('Produk & Toko', bold: true),
+                      _cell('Kategori / Gudang', bold: true),
+                      _cell('Qty', bold: true, align: pw.TextAlign.right),
+                      _cell('Potongan', bold: true, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  for (final b in report.bsDetailedItems)
+                    pw.TableRow(
+                      children: [
+                        _cell(b.packSizeLabel),
+                        _cell('${b.productName}\n(${b.storeName})'),
+                        _cell('${b.categoryName}\n${b.warehouseName}'),
+                        _cell('${b.qtyPak} Pak', align: pw.TextAlign.right),
+                        _cell(formatRupiah(b.totalValue), align: pw.TextAlign.right),
+                      ],
+                    ),
+                ],
+              ),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              '3. CATATAN HUTANG TIAP TOKO (${report.storeDebts.length} toko | Total ${formatRupiah(report.totalStoreDebtOutstanding)})',
+              style: pw.TextStyle(
+                font: pw.Font.helveticaBold(),
+                fontSize: 10.5,
+                color: _navy,
+              ),
+            ),
+            pw.SizedBox(height: 4),
+            if (report.storeDebts.isEmpty)
+              pw.Text('Semua tagihan toko berstatus lunas.', style: pw.TextStyle(fontSize: 9.5, color: _muted))
+            else
+              pw.Table(
+                border: pw.TableBorder.all(color: _border, width: 0.6),
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(2.8),
+                  1: const pw.FlexColumnWidth(1.2),
+                  2: const pw.FlexColumnWidth(1.6),
+                  3: const pw.FlexColumnWidth(1.7),
+                  4: const pw.FlexColumnWidth(1.7),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: _surfaceAlt),
+                    children: [
+                      _cell('Toko', bold: true),
+                      _cell('Nota', bold: true, align: pw.TextAlign.right),
+                      _cell('Tempo Terdekat', bold: true),
+                      _cell('Baru Trip Ini', bold: true, align: pw.TextAlign.right),
+                      _cell('Total Hutang', bold: true, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  for (final d in report.storeDebts)
+                    pw.TableRow(
+                      children: [
+                        _cell('${d.storeName} (${d.storeCode})'),
+                        _cell('${d.unpaidInvoiceCount} nota', align: pw.TextAlign.right),
+                        _cell(d.nearestDueDate ?? (d.hasOverdue ? 'Lewat Tempo' : '-')),
+                        _cell(formatRupiah(d.tripNewDebt), align: pw.TextAlign.right),
+                        _cell(formatRupiah(d.totalOutstandingDebt), bold: true, align: pw.TextAlign.right, color: d.hasOverdue ? _danger : _ink),
+                      ],
+                    ),
+                ],
+              ),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              '4. SISA BARANG TIDAK KELUAR DI MOBIL (${report.totalRemainingPak} Pak | Nilai HPP ${formatRupiah(report.totalRemainingHppValue)})',
+              style: pw.TextStyle(
+                font: pw.Font.helveticaBold(),
+                fontSize: 10.5,
+                color: _navy,
+              ),
+            ),
+            pw.SizedBox(height: 4),
+            if (report.remainingStocks.isEmpty)
+              pw.Text('Seluruh muatan armada terjual habis.', style: pw.TextStyle(fontSize: 9.5, color: _muted))
+            else
+              pw.Table(
+                border: pw.TableBorder.all(color: _border, width: 0.6),
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(2.5),
+                  1: const pw.FlexColumnWidth(2.5),
+                  2: const pw.FlexColumnWidth(1.8),
+                  3: const pw.FlexColumnWidth(1.7),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: _surfaceAlt),
+                    children: [
+                      _cell('Produk & Kemasan', bold: true),
+                      _cell('Sisa Per Mobil', bold: true),
+                      _cell('Total Sisa', bold: true, align: pw.TextAlign.right),
+                      _cell('Nilai HPP', bold: true, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  for (final r in report.remainingStocks)
+                    pw.TableRow(
+                      children: [
+                        _cell('${r.productName}\n(Isi ${r.pakPerBal}/Bal)'),
+                        _cell(r.vehicleBreakdown.map((v) => '${v.vehicleCode}: ${v.qtyPak} Pak').join(', ')),
+                        _cell(formatPakWithBal(r.totalQtyPak, r.pakPerBal), bold: true, align: pw.TextAlign.right),
+                        _cell(formatRupiah(r.hppValueTotal), align: pw.TextAlign.right),
+                      ],
+                    ),
+                ],
+              ),
+            if (effectiveNote != null && effectiveNote.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              pw.Text(
+                'Catatan Rekonsiliasi: $effectiveNote',
+                style: pw.TextStyle(fontSize: 9.5, color: _ink),
+              ),
+            ],
+            pw.SizedBox(height: 8),
+            pw.Text(
+              'Dicetak oleh sistem CV Madi Jaya - ${_fmtDate(DateTime.now().toIso8601String())}',
+              style: pw.TextStyle(fontSize: 8.5, color: _muted),
+            ),
           ],
         ),
       );

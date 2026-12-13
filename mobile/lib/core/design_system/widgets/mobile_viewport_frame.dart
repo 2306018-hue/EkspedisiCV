@@ -41,28 +41,33 @@ class _MobileViewportFrameState extends State<MobileViewportFrame> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             color: AppColors.surface,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Pratinjau Layar:',
-                  style: AppTypography.metadata(context),
-                ),
-                const SizedBox(width: 10),
-                _PreviewChip(
-                  label: 'HP (430px)',
-                  icon: Icons.smartphone,
-                  selected: _device == _WebPreviewDevice.phone,
-                  onTap: () => setState(() => _device = _WebPreviewDevice.phone),
-                ),
-                const SizedBox(width: 8),
-                _PreviewChip(
-                  label: 'Tablet (860px)',
-                  icon: Icons.tablet_android,
-                  selected: _device == _WebPreviewDevice.tablet,
-                  onTap: () => setState(() => _device = _WebPreviewDevice.tablet),
-                ),
-              ],
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Pratinjau Layar:',
+                    style: AppTypography.metadata(context),
+                  ),
+                  const SizedBox(width: 10),
+                  _PreviewChip(
+                    label: 'HP (430px)',
+                    icon: Icons.smartphone,
+                    selected: _device == _WebPreviewDevice.phone,
+                    onTap: () =>
+                        setState(() => _device = _WebPreviewDevice.phone),
+                  ),
+                  const SizedBox(width: 8),
+                  _PreviewChip(
+                    label: 'Tablet (860px)',
+                    icon: Icons.tablet_android,
+                    selected: _device == _WebPreviewDevice.tablet,
+                    onTap: () =>
+                        setState(() => _device = _WebPreviewDevice.tablet),
+                  ),
+                ],
+              ),
             ),
           ),
           const Divider(height: 1),
@@ -80,7 +85,20 @@ class _MobileViewportFrameState extends State<MobileViewportFrame> {
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: widget.child,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final mq = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: mq.copyWith(
+                          size: Size(
+                            constraints.maxWidth,
+                            constraints.maxHeight,
+                          ),
+                        ),
+                        child: widget.child,
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

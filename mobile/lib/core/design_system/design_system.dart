@@ -8,6 +8,7 @@ export 'widgets/money_text.dart';
 export 'widgets/product_thumbnail.dart';
 export 'widgets/quantity_stepper.dart';
 export 'widgets/responsive_layout.dart';
+export 'widgets/sheet_header.dart';
 export 'widgets/state_views.dart';
 export 'widgets/status_pill.dart';
 export 'widgets/sticky_bottom_bar.dart';

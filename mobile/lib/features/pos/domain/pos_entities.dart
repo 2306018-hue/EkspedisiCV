@@ -230,6 +230,8 @@ class InvoiceReceiptData {
     required this.storeName,
     required this.storeCode,
     this.storeAddress,
+    this.cashierName = 'Kasir',
+    this.vehicleCode = '',
     required this.createdAt,
     this.printedAt,
     required this.grossTotal,
@@ -256,6 +258,8 @@ class InvoiceReceiptData {
   final String storeName;
   final String storeCode;
   final String? storeAddress;
+  final String cashierName;
+  final String vehicleCode;
   final String createdAt;
   final String? printedAt;
   final int grossTotal;

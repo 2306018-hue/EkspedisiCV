@@ -942,9 +942,20 @@ class LocalPosRepository implements PosRepository {
     final rows = await db.rawQuery(
       '''
       SELECT i.*, s.name AS store_name, s.code AS store_code, s.address AS store_address,
+             COALESCE(u.name, 'Kasir') AS cashier_name,
+             COALESCE((
+               SELECT v.code
+               FROM invoice_item_allocations a
+               INNER JOIN invoice_items ii ON ii.id = a.invoice_item_id
+               INNER JOIN vehicles v ON v.id = a.vehicle_id
+               WHERE ii.invoice_id = i.id
+               ORDER BY a.id ASC
+               LIMIT 1
+             ), '') AS vehicle_code,
              COALESCE(p.method, 'credit') AS payment_method
       FROM invoices i
       INNER JOIN stores s ON s.id = i.store_id
+      LEFT JOIN users u ON u.id = i.created_by
       LEFT JOIN payments p ON p.invoice_id = i.id AND p.payment_scope = 'new_invoice'
       WHERE i.id = ?
       LIMIT 1
@@ -1016,6 +1027,8 @@ class LocalPosRepository implements PosRepository {
       storeName: r['store_name'] as String,
       storeCode: r['store_code'] as String,
       storeAddress: r['store_address'] as String?,
+      cashierName: (r['cashier_name'] as String?) ?? 'Kasir',
+      vehicleCode: (r['vehicle_code'] as String?) ?? '',
       createdAt: r['created_at'] as String,
       printedAt: r['printed_at'] as String?,
       grossTotal: r['gross_total'] as int,

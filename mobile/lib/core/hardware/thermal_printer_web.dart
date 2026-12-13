@@ -28,45 +28,39 @@ class WebThermalPrinterService implements ReceiptPrinterService {
             AppSpacing.md,
             AppSpacing.lg,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Image.asset(
-                    'assets/images/thermal_logo_mono.png',
-                    height: 64,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Text(
-                      'CV MADI JAYA (STRUK TERMAL)',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SheetHeader(title: 'Cetak Printer Termal (Web)'),
+                const SizedBox(height: AppSpacing.xs),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Image.asset(
+                      'assets/images/thermal_logo_mono.png',
+                      height: 64,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Text(
+                        'CV MADI JAYA (STRUK TERMAL)',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Cetak Printer Termal (Simulasi Web)',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Di perangkat Android, menu ini terhubung langsung ke printer Bluetooth ESC/POS (58mm/80mm). Mencetak ulang tidak pernah membuat transaksi baru.',
+                  style: AppTypography.metadata(ctx),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Di perangkat Android, menu ini terhubung langsung ke printer Bluetooth ESC/POS (58mm/80mm). Mencetak ulang tidak pernah membuat transaksi baru.',
-                style: AppTypography.metadata(ctx),
-              ),
               const SizedBox(height: AppSpacing.md),
               AppButton(
                 label: receipt.printedAt == null

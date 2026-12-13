@@ -11,6 +11,7 @@ abstract final class AppColors {
   static const Color canvas = Color(0xFFF8FAFC);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color border = Color(0xFFE2E8F0);
+  static const Color borderSoft = Color(0xFFCBD5E1);
   static const Color webBackdrop = Color(0xFFE2E8F0);
 
   static const Color textPrimary = Color(0xFF0F172A);
@@ -118,8 +119,11 @@ abstract final class AppTheme {
               borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
             ),
           ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          ),
           textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -192,11 +196,38 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(color: AppColors.borderSoft),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surface,
+        selectedColor: AppColors.primaryContainer,
+        secondarySelectedColor: AppColors.primaryContainer,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        checkmarkColor: AppColors.primary,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: AppColors.primary, width: 1.2);
+          }
+          return const BorderSide(color: AppColors.borderSoft, width: 1);
+        }),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        labelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primary,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

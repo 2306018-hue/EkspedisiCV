@@ -174,16 +174,11 @@ class _PosReceivableSheetState extends ConsumerState<PosReceivableSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Bayar Piutang — ${widget.store.storeName}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                SheetHeader(title: 'Bayar Piutang — ${widget.store.storeName}'),
                 const SizedBox(height: AppSpacing.md),
                 DropdownButtonFormField<int>(
                   initialValue: selected.id,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Pilih Nota Tagihan'),
                   items: [
                     for (final inv in unpaid)
@@ -191,6 +186,7 @@ class _PosReceivableSheetState extends ConsumerState<PosReceivableSheet> {
                         value: inv.id,
                         child: Text(
                           '${inv.invoiceNo} (Sisa ${formatRupiah(inv.remainingDebt)})',
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
@@ -200,11 +196,23 @@ class _PosReceivableSheetState extends ConsumerState<PosReceivableSheet> {
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<String>(
+                    showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(value: 'cash', label: Text('Tunai')),
+                      ButtonSegment(
+                        value: 'cash',
+                        label: Text(
+                          'Tunai',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       ButtonSegment(
                         value: 'bank_transfer',
-                        label: Text('Transfer Bank'),
+                        label: Text(
+                          'Transfer Bank',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                     selected: {_method},

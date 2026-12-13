@@ -106,24 +106,21 @@ class PosStep3Bs extends ConsumerWidget {
             AppSpacing.md,
             AppSpacing.lg,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const StatusPill(
-                label: 'Retur BS Masuk ke Deposit Toko',
-                tone: StatusTone.success,
-                icon: Icons.check_circle_outline,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Bukti Retur BS — $storeName',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetHeader(
+                  title: 'Bukti Retur BS — $storeName',
+                  subtitle: 'Retur BS masuk sebagai saldo deposit toko.',
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.xs),
+                const StatusPill(
+                  label: 'Retur BS Masuk ke Deposit Toko',
+                  tone: StatusTone.success,
+                  icon: Icons.check_circle_outline,
+                ),
+                const SizedBox(height: AppSpacing.sm),
               Container(
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
@@ -242,7 +239,7 @@ class PosStep3Bs extends ConsumerWidget {
                       Text(
                         isStandalone
                             ? 'Tambahkan minimal 1 item BS yang dikembalikan toko.'
-                            : 'Belum ada item BS. Tekan "Lewati / Tanpa BS" jika toko tidak ada retur.',
+                            : 'Belum ada item BS. Tekan "Lanjut Bayar" jika toko tidak ada retur.',
                         style: AppTypography.metadata(context),
                       ),
                     ] else ...[
@@ -262,12 +259,15 @@ class PosStep3Bs extends ConsumerWidget {
                                     ),
                                   ),
                                   Text(
-                                    '${wiz.bsLines[i].productName ?? "Umum"} • ${wiz.bsLines[i].qtyPak} satuan @ ${formatRupiah(wiz.bsLines[i].unitValue)}',
+                                    '${wiz.bsLines[i].productName ?? "Umum"} • ${wiz.bsLines[i].qtyPak} Pak @ ${formatRupiah(wiz.bsLines[i].unitValue)}',
                                     style: AppTypography.metadata(context),
                                   ),
-                                  MoneyText(
-                                    amount: wiz.bsLines[i].subtotalValue,
-                                    color: AppColors.danger,
+                                  Text(
+                                    '-${formatRupiah(wiz.bsLines[i].subtotalValue)}',
+                                    style: AppTypography.numberMedium(
+                                      context,
+                                      color: AppColors.danger,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -312,9 +312,16 @@ class PosStep3Bs extends ConsumerWidget {
                           'Total Nilai Potongan BS',
                           style: AppTypography.metadata(context),
                         ),
-                        MoneyText(
-                          amount: wiz.totalBsValue,
-                          color: AppColors.danger,
+                        Text(
+                          wiz.totalBsValue > 0
+                              ? '-${formatRupiah(wiz.totalBsValue)}'
+                              : formatRupiah(0),
+                          style: AppTypography.numberMedium(
+                            context,
+                            color: wiz.totalBsValue > 0
+                                ? AppColors.danger
+                                : AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -357,54 +364,80 @@ class PosStep3Bs extends ConsumerWidget {
             ],
           ),
         ),
-        if (isStandalone)
-          StickyBottomBar(
-            summaryLeft: '${wiz.bsLines.length} item BS',
-            summaryRight: formatRupiah(wiz.totalBsValue),
-            primaryLabel: 'Simpan Retur BS',
-            isLoading: wiz.isSubmitting,
-            onPressed: wiz.bsLines.isEmpty
-                ? null
-                : () => _submitStandalone(context, ref),
-          )
-        else
-          Container(
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: 'Lewati / Tanpa BS',
-                      variant: AppButtonVariant.secondary,
-                      onPressed: () => ref
-                          .read(posWizardProvider.notifier)
-                          .clearBsLinesAndNext(),
-                    ),
+        Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isStandalone) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${wiz.bsLines.length} item BS',
+                        style: AppTypography.metadata(context),
+                      ),
+                      Text(
+                        wiz.totalBsValue > 0
+                            ? '-${formatRupiah(wiz.totalBsValue)}'
+                            : formatRupiah(0),
+                        style: AppTypography.numberMedium(
+                          context,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: AppButton(
-                      label: 'Lanjut Bayar',
-                      icon: Icons.arrow_forward,
-                      onPressed: () =>
-                          ref.read(posWizardProvider.notifier).goToStep(4),
-                    ),
-                  ),
+                  const SizedBox(height: AppSpacing.xs),
                 ],
-              ),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: AppButton(
+                        label: '← Kembali',
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () => ref
+                            .read(posWizardProvider.notifier)
+                            .goToStep(isStandalone ? 1 : 2),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      flex: 3,
+                      child: isStandalone
+                          ? AppButton(
+                              label: 'Simpan Retur BS',
+                              isLoading: wiz.isSubmitting,
+                              onPressed: wiz.bsLines.isEmpty
+                                  ? null
+                                  : () => _submitStandalone(context, ref),
+                            )
+                          : AppButton(
+                              label: 'Lanjut Bayar →',
+                              onPressed: () => ref
+                                  .read(posWizardProvider.notifier)
+                                  .goToStep(4),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
+        ),
       ],
     );
   }
@@ -420,15 +453,77 @@ class _AddBsItemSheet extends ConsumerStatefulWidget {
 class _AddBsItemSheetState extends ConsumerState<_AddBsItemSheet> {
   int? _categoryId;
   int? _productId;
-  final _qtyCtrl = TextEditingController(text: '1');
+  int _qtyPak = 1;
   final _notesCtrl = TextEditingController();
   String? _error;
 
   @override
   void dispose() {
-    _qtyCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _openQuickQtyDialog() async {
+    final ctrl = TextEditingController(text: '$_qtyPak');
+    ctrl.selection = TextSelection(baseOffset: 0, extentOffset: ctrl.text.length);
+    String? dialogError;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text(
+            'Jumlah BS (Pak)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(labelText: 'Jumlah Pak'),
+              ),
+              if (dialogError != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  dialogError!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final val = int.tryParse(ctrl.text.trim()) ?? 0;
+                if (val <= 0) {
+                  setDialogState(() => dialogError = 'Minimal 1 Pak.');
+                  return;
+                }
+                setState(() {
+                  _qtyPak = val;
+                  _error = null;
+                });
+                Navigator.of(dialogCtx).pop();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Terapkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
   }
 
   @override
@@ -450,6 +545,8 @@ class _AddBsItemSheetState extends ConsumerState<_AddBsItemSheet> {
           (p) => p?.id == _productId,
           orElse: () => null,
         );
+    final estimatedDeduction =
+        selectedCat != null ? (_qtyPak * selectedCat.deductionValue) : 0;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -464,39 +561,46 @@ class _AddBsItemSheetState extends ConsumerState<_AddBsItemSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Tambah Item Retur BS',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            const SheetHeader(title: 'Tambah Item Retur BS'),
+            const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int>(
               initialValue: selectedCat?.id,
-              decoration: const InputDecoration(labelText: 'Kategori BS'),
+              isExpanded: true,
+              hint: const Text(
+                'Pilih kategori kemasan BS...',
+                overflow: TextOverflow.ellipsis,
+              ),
+              decoration: const InputDecoration(labelText: 'Kategori Kemasan BS'),
               items: [
                 for (final c in categories)
                   DropdownMenuItem(
                     value: c.id,
                     child: Text(
-                      '${c.name} (${formatRupiah(c.deductionValue)})',
+                      '${c.name} (${formatRupiah(c.deductionValue)}/Pak)',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() => _categoryId = v),
+              onChanged: (v) => setState(() {
+                _categoryId = v;
+                _error = null;
+              }),
             ),
             const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int?>(
               initialValue: selectedProduct?.id,
+              isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Produk Terkait (Opsional)',
+                labelText: 'Produk Terkait',
+                helperText: 'Opsional',
               ),
               items: [
                 const DropdownMenuItem<int?>(
                   value: null,
-                  child: Text('Umum / Tanpa pilih produk'),
+                  child: Text(
+                    'Umum / Tanpa pilih produk',
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 for (final p in products)
                   DropdownMenuItem<int?>(
@@ -507,18 +611,95 @@ class _AddBsItemSheetState extends ConsumerState<_AddBsItemSheet> {
               onChanged: (v) => setState(() => _productId = v),
             ),
             const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: _qtyCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Jumlah BS (Pak / Satuan)',
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.canvas,
+                borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Jumlah BS (Pak)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '1 pak (isi 1 / 6 / 10 biji) tetap dihitung 1 pak.',
+                          style: AppTypography.metadata(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  QuantityStepper(
+                    value: _qtyPak,
+                    min: 1,
+                    onValueTap: _openQuickQtyDialog,
+                    onChanged: (v) => setState(() {
+                      _qtyPak = v;
+                      _error = null;
+                    }),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _notesCtrl,
               decoration: const InputDecoration(
-                labelText: 'Catatan (Opsional)',
+                labelText: 'Catatan',
+                helperText: 'Opsional',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: selectedCat != null
+                    ? AppColors.dangerBg
+                    : AppColors.canvas,
+                borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+                border: Border.all(
+                  color: selectedCat != null
+                      ? AppColors.danger.withValues(alpha: 0.3)
+                      : AppColors.border,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Estimasi Potongan BS',
+                      style: AppTypography.metadata(
+                        context,
+                        color: selectedCat != null
+                            ? AppColors.danger
+                            : AppColors.textSecondary,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    estimatedDeduction > 0
+                        ? '-${formatRupiah(estimatedDeduction)}'
+                        : formatRupiah(0),
+                    style: AppTypography.numberMedium(
+                      context,
+                      color: selectedCat != null
+                          ? AppColors.danger
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             if (_error != null) ...[
@@ -532,34 +713,46 @@ class _AddBsItemSheetState extends ConsumerState<_AddBsItemSheet> {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Tambahkan Item BS',
-              onPressed: () {
-                if (selectedCat == null) {
-                  setState(() => _error = 'Pilih kategori BS terlebih dahulu.');
-                  return;
-                }
-                final qty = int.tryParse(_qtyCtrl.text.trim()) ?? 0;
-                if (qty <= 0) {
-                  setState(() => _error = 'Jumlah BS harus lebih dari 0.');
-                  return;
-                }
-                Navigator.of(context).pop(
-                  PosBsReturnLine(
-                    bsCategoryId: selectedCat.id!,
-                    bsCategoryName: selectedCat.name,
-                    productId: selectedProduct?.id,
-                    productName: selectedProduct?.name,
-                    warehouseId: selectedProduct?.warehouseId ??
-                        selectedCat.defaultWarehouseId,
-                    qtyPak: qty,
-                    unitValue: selectedCat.deductionValue,
-                    notes: _notesCtrl.text.trim().isEmpty
-                        ? null
-                        : _notesCtrl.text.trim(),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Batal',
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: AppButton(
+                    label: 'Tambahkan Item BS',
+                    onPressed: () {
+                      if (selectedCat == null) {
+                        setState(
+                          () => _error = 'Pilih kategori kemasan BS dahulu.',
+                        );
+                        return;
+                      }
+                      Navigator.of(context).pop(
+                        PosBsReturnLine(
+                          bsCategoryId: selectedCat.id!,
+                          bsCategoryName: selectedCat.name,
+                          productId: selectedProduct?.id,
+                          productName: selectedProduct?.name,
+                          warehouseId: selectedProduct?.warehouseId ??
+                              selectedCat.defaultWarehouseId,
+                          qtyPak: _qtyPak,
+                          unitValue: selectedCat.deductionValue,
+                          notes: _notesCtrl.text.trim().isEmpty
+                              ? null
+                              : _notesCtrl.text.trim(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
         ),

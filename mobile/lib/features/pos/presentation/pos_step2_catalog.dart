@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/design_system.dart';
+import '../../../core/router/app_router.dart';
+import '../../shell/app_session_provider.dart';
 import '../../stock/domain/stock_entities.dart';
 import '../domain/pos_entities.dart';
 import 'pos_providers.dart';
@@ -249,11 +252,79 @@ class _PosStep2CatalogState extends ConsumerState<PosStep2Catalog> {
               }).toList();
 
               if (filtered.isEmpty) {
-                return const EmptyStateView(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'Produk Tidak Tersedia',
-                  description:
-                      'Tidak ada stok produk siap jual di armada untuk filter ini.',
+                final isBos =
+                    ref.watch(appSessionProvider).value?.isBos ?? false;
+                final hasFilter = _query.isNotEmpty || _onlySpecialPrice;
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.inventory_2_outlined,
+                          size: 48,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Produk Tidak Tersedia',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          hasFilter && items.isNotEmpty
+                              ? 'Tidak ada barang yang cocok dengan pencarian atau filter.'
+                              : 'Belum ada stok produk siap jual di armada konvoi saat ini.',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.metadata(context),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (hasFilter && items.isNotEmpty)
+                              OutlinedButton.icon(
+                                onPressed: () => setState(() {
+                                  _query = '';
+                                  _onlySpecialPrice = false;
+                                }),
+                                icon: const Icon(Icons.refresh, size: 18),
+                                label: const Text('Reset Filter'),
+                              ),
+                            if (isBos && items.isEmpty)
+                              ElevatedButton.icon(
+                                onPressed: () =>
+                                    context.push(AppRoutes.ocrPurchase),
+                                icon: const Icon(
+                                  Icons.add_shopping_cart,
+                                  size: 18,
+                                ),
+                                label: const Text('Muat / Beli Barang'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed: () => ref
+                                  .read(posWizardProvider.notifier)
+                                  .startBsReturnOnly(),
+                              icon: const Icon(
+                                Icons.assignment_return_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Lanjut ke Retur BS Saja'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               }
 
@@ -291,15 +362,73 @@ class _PosStep2CatalogState extends ConsumerState<PosStep2Catalog> {
             },
           ),
         ),
-        StickyBottomBar(
-          summaryLeft:
-              '${wiz.totalCartItems} barang (${wiz.totalCartPak} Pak)',
-          summaryRight: formatRupiah(wiz.grossTotal),
-          primaryLabel: 'Lanjut ke Retur BS',
-          primaryIcon: Icons.arrow_forward,
-          onPressed: wiz.cartLines.isEmpty
-              ? null
-              : () => ref.read(posWizardProvider.notifier).goToStep(3),
+        Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${wiz.totalCartItems} barang (${wiz.totalCartPak} Pak)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.metadata(context),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      formatRupiah(wiz.grossTotal),
+                      style: AppTypography.numberMedium(
+                        context,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: AppButton(
+                        label: '← Kembali',
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () =>
+                            ref.read(posWizardProvider.notifier).goToStep(1),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      flex: 3,
+                      child: AppButton(
+                        label: 'Lanjut ke Retur BS →',
+                        onPressed: wiz.cartLines.isEmpty
+                            ? null
+                            : () => ref
+                                .read(posWizardProvider.notifier)
+                                .goToStep(3),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -424,47 +553,79 @@ class _CatalogOrderCard extends StatelessWidget {
               ),
             ),
           const Divider(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cartLine == null
-                          ? 'Belum dipesan'
-                          : 'Pesan: $qtyBal Bal $qtyPak Pak (${cartLine!.qtyPakTotal} Pak)',
-                      style: AppTypography.metadata(context).copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: cartLine == null
-                            ? AppColors.textSecondary
-                            : AppColors.primary,
-                        fontFeatures: AppTypography.tabular,
-                      ),
-                    ),
-                    if (cartLine != null)
-                      MoneyText(
-                        amount: cartLine!.subtotal,
-                        color: AppColors.primary,
-                      ),
-                  ],
+          () {
+            final summaryWidget = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  cartLine == null
+                      ? 'Belum dipesan'
+                      : 'Pesan: ${formatOrderQtyLabel(qtyBal, qtyPak, cartLine!.qtyPakTotal)}',
+                  style: AppTypography.metadata(context).copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: cartLine == null
+                        ? AppColors.textSecondary
+                        : AppColors.primary,
+                    fontFeatures: AppTypography.tabular,
+                  ),
                 ),
-              ),
-              QuantityStepper(
-                value: activeValue,
-                unit: unit,
-                onUnitChanged: onUnitChanged,
-                onValueTap: onTapQuickInput,
-                onChanged: (nextVal) {
-                  if (unit == QuantityUnit.bal) {
-                    onQtyChanged(nextVal, qtyPak);
-                  } else {
-                    onQtyChanged(qtyBal, nextVal);
-                  }
-                },
-              ),
-            ],
-          ),
+                if (cartLine != null)
+                  MoneyText(
+                    amount: cartLine!.subtotal,
+                    color: AppColors.primary,
+                  ),
+              ],
+            );
+            final stepperWidget = QuantityStepper(
+              value: activeValue,
+              unit: unit,
+              onUnitChanged: onUnitChanged,
+              onValueTap: onTapQuickInput,
+              onChanged: (nextVal) {
+                if (unit == QuantityUnit.bal) {
+                  onQtyChanged(nextVal, qtyPak);
+                } else {
+                  onQtyChanged(qtyBal, nextVal);
+                }
+              },
+            );
+
+            if (MediaQuery.sizeOf(context).width < 380) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  summaryWidget,
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: stepperWidget,
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: summaryWidget),
+                const SizedBox(width: 8),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: stepperWidget,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }(),
         ],
       ),
     );

@@ -5,7 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../../features/pos/domain/pos_entities.dart';
-import '../../features/stock/domain/stock_entities.dart';
+import '../../features/pos/presentation/thermal_receipt_widget.dart';
 import '../design_system/design_system.dart';
 import 'hardware_services.dart';
 
@@ -158,9 +158,15 @@ class _AndroidBluetoothPrintSheetState
           styles: const PosStyles(align: PosAlign.center),
         ),
       );
+      final lineWidth = _paperSize == PaperSize.mm58 ? 32 : 48;
+      final kasir = r.vehicleCode.isNotEmpty
+          ? '${r.cashierName} (${r.vehicleCode})'
+          : r.cashierName;
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Nota : ${r.invoiceNo}'));
-      bytes.addAll(generator.text('Toko : ${r.storeName}'));
+      bytes.addAll(generator.text('No   : ${r.invoiceNo}'));
+      bytes.addAll(generator.text('Tgl  : ${formatThermalDateTime(r.createdAt)}'));
+      bytes.addAll(generator.text('Kasir: $kasir'));
+      bytes.addAll(generator.text('Toko : ${r.storeName} (${r.storeCode})'));
       bytes.addAll(generator.hr());
 
       for (final item in r.items) {
@@ -172,57 +178,134 @@ class _AndroidBluetoothPrintSheetState
         );
         bytes.addAll(
           generator.text(
-            ' ${formatPakWithBal(item.qtyPakTotal, item.pakPerBal)} x ${formatRupiah(item.sellPricePak)} = ${formatRupiah(item.subtotal)}',
+            padThermalPair(
+              '${formatThermalItemQty(item)} x ${formatNumberId(item.sellPricePak)}',
+              formatNumberId(item.subtotal),
+              width: lineWidth,
+            ),
           ),
         );
       }
 
+      if (r.bsItems.isNotEmpty) {
+        bytes.addAll(generator.hr());
+        bytes.addAll(
+          generator.text('Retur BS:', styles: const PosStyles(bold: true)),
+        );
+        for (final bs in r.bsItems) {
+          bytes.addAll(
+            generator.text(
+              padThermalPair(
+                '${bs.categoryName} (${bs.qtyPak} Pak)',
+                '-${formatNumberId(bs.subtotalValue)}',
+                width: lineWidth,
+              ),
+            ),
+          );
+        }
+      }
+
       bytes.addAll(generator.hr());
       bytes.addAll(
-        generator.text('Belanja       : ${formatRupiah(r.grossTotal)}'),
+        generator.text(
+          padThermalPair('Subtotal', formatNumberId(r.grossTotal), width: lineWidth),
+        ),
       );
       if (r.bsDeductionTotal > 0) {
         bytes.addAll(
           generator.text(
-            'Potongan BS   : -${formatRupiah(r.bsDeductionTotal)}',
+            padThermalPair(
+              'Potongan BS',
+              '-${formatNumberId(r.bsDeductionTotal)}',
+              width: lineWidth,
+            ),
           ),
         );
       }
       if (r.depositUsed > 0) {
         bytes.addAll(
-          generator.text('Pakai Deposit : -${formatRupiah(r.depositUsed)}'),
+          generator.text(
+            padThermalPair(
+              'Pakai Deposit',
+              '-${formatNumberId(r.depositUsed)}',
+              width: lineWidth,
+            ),
+          ),
         );
       }
+      bytes.addAll(generator.hr(ch: '='));
       bytes.addAll(
         generator.text(
-          'TAGIHAN BERSIH: ${formatRupiah(r.netPayable)}',
+          padThermalPair(
+            'TOTAL TAGIHAN',
+            formatNumberId(r.netPayable),
+            width: lineWidth,
+          ),
           styles: const PosStyles(bold: true),
         ),
       );
-      if (r.paymentMethod == 'bank_transfer') {
-        bytes.addAll(generator.text('Bayar: Transfer Bank (Cek Bos)'));
-      } else if (r.paidAmount > 0) {
+      final payLabel = switch (r.paymentMethod) {
+        'cash' => 'Tunai',
+        'bank_transfer' => 'Transfer',
+        _ => 'Piutang',
+      };
+      final payVal = r.paymentMethod == 'cash' && r.cashReceived > 0
+          ? formatNumberId(r.cashReceived)
+          : formatNumberId(r.paidAmount);
+      bytes.addAll(
+        generator.text(padThermalPair(payLabel, payVal, width: lineWidth)),
+      );
+      if (r.changeAmount > 0) {
         bytes.addAll(
-          generator.text('Tunai Diterima: ${formatRupiah(r.cashReceived)}'),
+          generator.text(
+            padThermalPair('Kembalian', formatNumberId(r.changeAmount), width: lineWidth),
+          ),
         );
-        if (r.changeAmount > 0) {
-          bytes.addAll(
-            generator.text('Kembalian     : ${formatRupiah(r.changeAmount)}'),
-          );
-        }
+      }
+      if (r.revisionCashRefund > 0) {
+        bytes.addAll(
+          generator.text(
+            padThermalPair(
+              'Kembali Revisi',
+              formatNumberId(r.revisionCashRefund),
+              width: lineWidth,
+            ),
+          ),
+        );
       }
       if (r.remainingDebt > 0) {
         bytes.addAll(
-          generator.text('Sisa Piutang  : ${formatRupiah(r.remainingDebt)}'),
+          generator.text(
+            padThermalPair(
+              'Sisa Piutang',
+              formatNumberId(r.remainingDebt),
+              width: lineWidth,
+            ),
+          ),
         );
         if (r.dueDate != null) {
-          bytes.addAll(generator.text('Jatuh Tempo   : ${r.dueDate}'));
+          bytes.addAll(
+            generator.text('Jatuh Tempo: ${formatThermalDateOnly(r.dueDate)}'),
+          );
         }
       }
+      final isPaid = r.paymentStatus == 'paid' && r.remainingDebt == 0;
+      bytes.addAll(
+        generator.text(
+          'Status: ${isPaid ? "LUNAS" : "BELUM LUNAS"}',
+          styles: const PosStyles(bold: true),
+        ),
+      );
       bytes.addAll(generator.hr());
       bytes.addAll(
         generator.text(
-          'Terima kasih atas kerjasamanya',
+          'Terima kasih atas pesanan Anda',
+          styles: const PosStyles(align: PosAlign.center, bold: true),
+        ),
+      );
+      bytes.addAll(
+        generator.text(
+          'Simpan nota ini sebagai bukti transaksi yang sah.',
           styles: const PosStyles(align: PosAlign.center),
         ),
       );

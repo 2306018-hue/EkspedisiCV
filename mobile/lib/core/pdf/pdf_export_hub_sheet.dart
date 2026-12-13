@@ -240,10 +240,14 @@ class _PdfExportHubSheetState extends ConsumerState<PdfExportHubSheet> {
                 DropdownButtonFormField<int>(
                   key: ValueKey('pdf_trip_${selectedTripId ?? 0}'),
                   initialValue: selectedTripId,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Pilih Perjalanan'),
                   items: [
                     for (final t in tripOptions)
-                      DropdownMenuItem(value: t.id, child: Text(t.label)),
+                      DropdownMenuItem(
+                        value: t.id,
+                        child: Text(t.label, overflow: TextOverflow.ellipsis),
+                      ),
                   ],
                   onChanged: (v) {
                     if (v != null && v != _tripId) {

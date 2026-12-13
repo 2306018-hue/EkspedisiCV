@@ -43,6 +43,22 @@ class _PosWizardScreenState extends ConsumerState<PosWizardScreen> {
     });
   }
 
+  Future<void> _exitPos() async {
+    final wiz = ref.read(posWizardProvider);
+    if (wiz.cartLines.isNotEmpty || wiz.bsLines.isNotEmpty) {
+      final confirm = await ConfirmBottomSheet.show(
+        context,
+        title: 'Keluar dari Layanan Toko?',
+        description:
+            'Barang di keranjang dan daftar retur BS belum disimpan. Lanjutkan keluar?',
+        confirmLabel: 'Ya, Keluar',
+        isDangerous: true,
+      );
+      if (!confirm || !mounted) return;
+    }
+    if (mounted) context.pop();
+  }
+
   Future<void> _handleBack() async {
     final wiz = ref.read(posWizardProvider);
     if (wiz.step > 1) {
@@ -53,18 +69,7 @@ class _PosWizardScreenState extends ConsumerState<PosWizardScreen> {
       }
       return;
     }
-
-    if (wiz.cartLines.isNotEmpty || wiz.bsLines.isNotEmpty) {
-      final confirm = await ConfirmBottomSheet.show(
-        context,
-        title: 'Batalkan Layanan Toko?',
-        description: 'Barang di keranjang dan daftar BS belum disimpan.',
-        confirmLabel: 'Ya, Keluar',
-        isDangerous: true,
-      );
-      if (!confirm || !mounted) return;
-    }
-    if (mounted) context.pop();
+    await _exitPos();
   }
 
   @override
@@ -93,7 +98,8 @@ class _PosWizardScreenState extends ConsumerState<PosWizardScreen> {
         backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: IconButton(
-            onPressed: _handleBack,
+            tooltip: 'Keluar dari POS',
+            onPressed: _exitPos,
             icon: const Icon(Icons.arrow_back),
           ),
           title: Text(
