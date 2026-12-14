@@ -19,6 +19,7 @@ class ProductResource extends JsonResource
             'warehouse_id' => $this->warehouse_id,
             'code' => $this->code,
             'name' => $this->name,
+            'description' => $this->description,
             'pak_per_bal' => (int) $this->pak_per_bal,
             'pak_per_dus' => $this->pak_per_dus !== null ? (int) $this->pak_per_dus : null,
             'default_sell_price_pak' => (int) $this->default_sell_price_pak,

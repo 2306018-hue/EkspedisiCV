@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'warehouse_id',
     'code',
     'name',
+    'description',
     'pak_per_bal',
     'pak_per_dus',
     'default_modal_pak',

@@ -61,12 +61,66 @@ class DatabaseSeeder extends Seeder
         }
 
         $products = [
-            ['code' => 'PRD-01', 'warehouse_code' => 'GDG-02', 'name' => 'Basreng Pedas Daun Jeruk 100g', 'pak_per_bal' => 20, 'pak_per_dus' => null, 'default_modal_pak' => 3500, 'default_sell_price_pak' => 4500],
-            ['code' => 'PRD-02', 'warehouse_code' => 'GDG-02', 'name' => 'Makaroni Bantet Keju 100g', 'pak_per_bal' => 20, 'pak_per_dus' => null, 'default_modal_pak' => 3200, 'default_sell_price_pak' => 4000],
-            ['code' => 'PRD-03', 'warehouse_code' => 'GDG-01', 'name' => 'Keripik Kaca Original 80g', 'pak_per_bal' => 25, 'pak_per_dus' => null, 'default_modal_pak' => 2800, 'default_sell_price_pak' => 3500],
-            ['code' => 'PRD-04', 'warehouse_code' => 'GDG-03', 'name' => 'Wafer Cokelat Mini', 'pak_per_bal' => 12, 'pak_per_dus' => 24, 'default_modal_pak' => 7500, 'default_sell_price_pak' => 9000],
-            ['code' => 'PRD-05', 'warehouse_code' => 'GDG-01', 'name' => 'Kacang Atom Gurih', 'pak_per_bal' => 20, 'pak_per_dus' => null, 'default_modal_pak' => 3000, 'default_sell_price_pak' => 3800],
-            ['code' => 'PRD-06', 'warehouse_code' => 'GDG-03', 'name' => 'Biskuit Kelapa Renyah', 'pak_per_bal' => 10, 'pak_per_dus' => 20, 'default_modal_pak' => 8000, 'default_sell_price_pak' => 9500],
+            [
+                'code' => 'PRD-01',
+                'warehouse_code' => 'GDG-02',
+                'name' => 'Basreng Pedas Daun Jeruk 100g',
+                'description' => 'Basreng ikan renyah bumbu pedas gurih aroma daun jeruk segar, kemasan 100g, isi 20 pak per bal.',
+                'pak_per_bal' => 20,
+                'pak_per_dus' => null,
+                'default_modal_pak' => 3500,
+                'default_sell_price_pak' => 4500,
+            ],
+            [
+                'code' => 'PRD-02',
+                'warehouse_code' => 'GDG-02',
+                'name' => 'Makaroni Bantet Keju 100g',
+                'description' => 'Makaroni bantet tekstur renyah bertabur bumbu keju gurih, kemasan 100g, isi 20 pak per bal.',
+                'pak_per_bal' => 20,
+                'pak_per_dus' => null,
+                'default_modal_pak' => 3200,
+                'default_sell_price_pak' => 4000,
+            ],
+            [
+                'code' => 'PRD-03',
+                'warehouse_code' => 'GDG-01',
+                'name' => 'Keripik Kaca Original 80g',
+                'description' => 'Keripik kaca tipis renyah rasa original gurih alami, kemasan 80g, isi 25 pak per bal.',
+                'pak_per_bal' => 25,
+                'pak_per_dus' => null,
+                'default_modal_pak' => 2800,
+                'default_sell_price_pak' => 3500,
+            ],
+            [
+                'code' => 'PRD-04',
+                'warehouse_code' => 'GDG-03',
+                'name' => 'Wafer Cokelat Mini',
+                'description' => 'Wafer lapis krim cokelat manis renyah ukuran mini, isi 12 pak per bal (24 pak per dus).',
+                'pak_per_bal' => 12,
+                'pak_per_dus' => 24,
+                'default_modal_pak' => 7500,
+                'default_sell_price_pak' => 9000,
+            ],
+            [
+                'code' => 'PRD-05',
+                'warehouse_code' => 'GDG-01',
+                'name' => 'Kacang Atom Gurih',
+                'description' => 'Kacang tanah balut tepung renyah cita rasa bawang gurih, isi 20 pak per bal.',
+                'pak_per_bal' => 20,
+                'pak_per_dus' => null,
+                'default_modal_pak' => 3000,
+                'default_sell_price_pak' => 3800,
+            ],
+            [
+                'code' => 'PRD-06',
+                'warehouse_code' => 'GDG-03',
+                'name' => 'Biskuit Kelapa Renyah',
+                'description' => 'Biskuit panggang gurih wangi kelapa alami tekstur renyah, isi 10 pak per bal (20 pak per dus).',
+                'pak_per_bal' => 10,
+                'pak_per_dus' => 20,
+                'default_modal_pak' => 8000,
+                'default_sell_price_pak' => 9500,
+            ],
         ];
 
         $productIds = [];
@@ -76,6 +130,7 @@ class DatabaseSeeder extends Seeder
                 [
                     'warehouse_id' => $warehouseIds[$p['warehouse_code']],
                     'name' => $p['name'],
+                    'description' => $p['description'],
                     'pak_per_bal' => $p['pak_per_bal'],
                     'pak_per_dus' => $p['pak_per_dus'],
                     'default_modal_pak' => $p['default_modal_pak'],
@@ -87,10 +142,13 @@ class DatabaseSeeder extends Seeder
         }
 
         $bsCategories = [
-            ['code' => 'BS-REMUK', 'name' => 'Remuk / Hancur', 'warehouse_code' => 'GDG-02', 'deduction_value' => 2500],
-            ['code' => 'BS-EXP', 'name' => 'Kedaluwarsa', 'warehouse_code' => 'GDG-03', 'deduction_value' => 3000],
-            ['code' => 'BS-BOCOR', 'name' => 'Kemasan Bocor / Melempem', 'warehouse_code' => 'GDG-01', 'deduction_value' => 2000],
+            ['code' => 'BS-ISI-1', 'name' => 'BS Isi 1', 'warehouse_code' => 'GDG-01', 'deduction_value' => 2000],
+            ['code' => 'BS-ISI-6', 'name' => 'BS Isi 6', 'warehouse_code' => 'GDG-02', 'deduction_value' => 2500],
+            ['code' => 'BS-ISI-10', 'name' => 'BS Isi 10', 'warehouse_code' => 'GDG-03', 'deduction_value' => 3000],
         ];
+        BsCategory::where('code', 'BS-BOCOR')->update(['code' => 'BS-ISI-1', 'name' => 'BS Isi 1', 'deduction_value' => 2000]);
+        BsCategory::where('code', 'BS-REMUK')->update(['code' => 'BS-ISI-6', 'name' => 'BS Isi 6', 'deduction_value' => 2500]);
+        BsCategory::where('code', 'BS-EXP')->update(['code' => 'BS-ISI-10', 'name' => 'BS Isi 10', 'deduction_value' => 3000]);
         foreach ($bsCategories as $bs) {
             BsCategory::updateOrCreate(
                 ['code' => $bs['code']],

@@ -181,6 +181,7 @@ class SyncService
         $attrs = [
             'warehouse_id' => $warehouse->id,
             'name' => (string) ($payload['name'] ?? $code),
+            'description' => $payload['description'] ?? null,
             'pak_per_bal' => max(1, (int) ($payload['pak_per_bal'] ?? 1)),
             'pak_per_dus' => isset($payload['pak_per_dus']) ? (int) $payload['pak_per_dus'] : null,
             'default_modal_pak' => max(0, (int) ($payload['default_modal_pak'] ?? 0)),
