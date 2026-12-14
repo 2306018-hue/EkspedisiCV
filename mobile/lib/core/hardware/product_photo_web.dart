@@ -9,7 +9,10 @@ import 'product_photo_helper.dart';
 
 final ImagePicker _picker = ImagePicker();
 
-Future<PickedProductPhoto?> pickAndCompressPhoto(BuildContext context) async {
+Future<PickedProductPhoto?> pickAndCompressPhoto(
+  BuildContext context, {
+  ProductPhotoSource? source,
+}) async {
   final XFile? file = await _picker.pickImage(
     source: ImageSource.gallery,
     maxWidth: 600,

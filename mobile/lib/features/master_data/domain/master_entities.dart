@@ -42,6 +42,7 @@ class ProductEntity {
     this.warehouseName,
     required this.code,
     required this.name,
+    this.description,
     required this.pakPerBal,
     this.pakPerDus,
     this.defaultModalPak,
@@ -56,6 +57,7 @@ class ProductEntity {
   final String? warehouseName;
   final String code;
   final String name;
+  final String? description;
   final int pakPerBal;
   final int? pakPerDus;
 
@@ -68,6 +70,38 @@ class ProductEntity {
 
   int get defaultSellPriceBal => defaultSellPricePak * pakPerBal;
 
+  ProductEntity copyWith({
+    int? id,
+    int? warehouseId,
+    String? warehouseName,
+    String? code,
+    String? name,
+    String? description,
+    int? pakPerBal,
+    int? pakPerDus,
+    int? defaultModalPak,
+    int? defaultSellPricePak,
+    String? imageLocalPath,
+    String? imageUrl,
+    bool? isActive,
+  }) {
+    return ProductEntity(
+      id: id ?? this.id,
+      warehouseId: warehouseId ?? this.warehouseId,
+      warehouseName: warehouseName ?? this.warehouseName,
+      code: code ?? this.code,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      pakPerBal: pakPerBal ?? this.pakPerBal,
+      pakPerDus: pakPerDus ?? this.pakPerDus,
+      defaultModalPak: defaultModalPak ?? this.defaultModalPak,
+      defaultSellPricePak: defaultSellPricePak ?? this.defaultSellPricePak,
+      imageLocalPath: imageLocalPath ?? this.imageLocalPath,
+      imageUrl: imageUrl ?? this.imageUrl,
+      isActive: isActive ?? this.isActive,
+    );
+  }
+
   factory ProductEntity.fromMap(
     Map<String, Object?> map, {
     required bool includeModal,
@@ -78,6 +112,7 @@ class ProductEntity {
       warehouseName: map['warehouse_name'] as String?,
       code: map['code'] as String,
       name: map['name'] as String,
+      description: map['description'] as String?,
       pakPerBal: map['pak_per_bal'] as int,
       pakPerDus: map['pak_per_dus'] as int?,
       defaultModalPak: includeModal ? map['default_modal_pak'] as int? : null,

@@ -1,7 +1,7 @@
 /// SQLite schema definitions for Modules 1-5 (Offline-First Single Source of Truth).
 /// All monetary values are integer Rupiah; normal stock is always stored in Pak.
 abstract final class LocalSchema {
-  static const int version = 6;
+  static const int version = 7;
 
   static const List<String> createTableStatements = [
     // Module 1: Auth & Master Data
@@ -33,6 +33,7 @@ abstract final class LocalSchema {
       warehouse_id INTEGER REFERENCES warehouses(id),
       code TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
+      description TEXT,
       pak_per_bal INTEGER NOT NULL CHECK(pak_per_bal > 0),
       pak_per_dus INTEGER,
       default_modal_pak INTEGER,

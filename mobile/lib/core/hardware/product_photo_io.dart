@@ -12,35 +12,45 @@ import 'product_photo_helper.dart';
 
 final ImagePicker _picker = ImagePicker();
 
-Future<PickedProductPhoto?> pickAndCompressPhoto(BuildContext context) async {
-  final source = await showModalBottomSheet<ImageSource>(
-    context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.camera_alt_outlined),
-            title: const Text('Foto Produk dengan Kamera'),
-            onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Pilih Foto Produk dari Galeri'),
-            onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
-          ),
-        ],
+Future<PickedProductPhoto?> pickAndCompressPhoto(
+  BuildContext context, {
+  ProductPhotoSource? source,
+}) async {
+  ImageSource? imgSource;
+  if (source != null) {
+    imgSource = source == ProductPhotoSource.camera
+        ? ImageSource.camera
+        : ImageSource.gallery;
+  } else {
+    imgSource = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-    ),
-  );
-  if (source == null) return null;
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Foto Produk dengan Kamera'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih Foto Produk dari Galeri'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  if (imgSource == null) return null;
 
   final XFile? file = await _picker.pickImage(
-    source: source,
+    source: imgSource,
     maxWidth: 600,
     maxHeight: 600,
     imageQuality: 75,

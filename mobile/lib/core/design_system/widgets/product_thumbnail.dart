@@ -11,28 +11,63 @@ class ProductThumbnail extends StatelessWidget {
     this.imageLocalPath,
     this.imageUrl,
     this.size = 48,
+    this.width,
+    this.height,
     this.radius = 8,
+    this.placeholderLabel,
     this.onTap,
   });
 
   final String? imageLocalPath;
   final String? imageUrl;
   final double size;
+  final double? width;
+  final double? height;
   final double radius;
+  final String? placeholderLabel;
   final VoidCallback? onTap;
 
+  double get _w => width ?? size;
+  double? get _h => width != null ? height : (height ?? size);
+
   Widget _placeholder() {
+    final effectiveHeight = _h ?? size;
+    final hasLabel =
+        placeholderLabel != null && placeholderLabel!.trim().isNotEmpty;
+
     return Container(
-      width: size,
-      height: size,
+      width: _w,
+      height: effectiveHeight,
+      padding: hasLabel ? const EdgeInsets.all(12) : EdgeInsets.zero,
       decoration: BoxDecoration(
-        color: AppColors.primaryContainer.withValues(alpha: 0.65),
+        color: AppColors.primaryContainer.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(
-        Icons.inventory_2_outlined,
-        size: size * 0.48,
-        color: AppColors.primary,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.inventory_2_outlined,
+            size: hasLabel
+                ? (effectiveHeight * 0.28).clamp(28.0, 48.0)
+                : size * 0.48,
+            color: AppColors.primary,
+          ),
+          if (hasLabel) ...[
+            const SizedBox(height: 6),
+            Text(
+              placeholderLabel!,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -65,8 +100,8 @@ class ProductThumbnail extends StatelessWidget {
     }
 
     final box = Container(
-      width: size,
-      height: size,
+      width: _w,
+      height: _h,
       decoration: BoxDecoration(
         color: AppColors.canvas,
         borderRadius: BorderRadius.circular(radius),

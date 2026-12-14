@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'product_photo_web.dart'
     if (dart.library.io) 'product_photo_io.dart' as impl;
 
+enum ProductPhotoSource { camera, gallery }
+
 class PickedProductPhoto {
   const PickedProductPhoto({
     required this.localPath,
@@ -15,9 +17,10 @@ class PickedProductPhoto {
 }
 
 Future<PickedProductPhoto?> pickAndCompressProductPhoto(
-  BuildContext context,
-) =>
-    impl.pickAndCompressPhoto(context);
+  BuildContext context, {
+  ProductPhotoSource? source,
+}) =>
+    impl.pickAndCompressPhoto(context, source: source);
 
 Widget buildLocalProductImage(
   String localPath, {

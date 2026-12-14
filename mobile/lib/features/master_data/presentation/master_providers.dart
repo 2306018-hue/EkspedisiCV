@@ -34,10 +34,11 @@ class ProductsNotifier extends AsyncNotifier<List<ProductEntity>> {
     return ref.read(masterRepositoryProvider).getProducts(includeModal: isBos);
   }
 
-  Future<void> save(ProductEntity product) async {
-    await ref.read(masterRepositoryProvider).saveProduct(product);
+  Future<ProductEntity> save(ProductEntity product) async {
+    final saved = await ref.read(masterRepositoryProvider).saveProduct(product);
     ref.invalidateSelf();
     ref.invalidate(fleetStockProvider);
+    return saved;
   }
 
   Future<void> setActive(int id, bool isActive) async {

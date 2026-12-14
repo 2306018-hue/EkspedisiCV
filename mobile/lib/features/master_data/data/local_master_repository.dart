@@ -171,7 +171,7 @@ class LocalMasterRepository implements MasterRepository {
   }
 
   @override
-  Future<void> saveProduct(ProductEntity product) async {
+  Future<ProductEntity> saveProduct(ProductEntity product) async {
     await _assertBosAccess();
     final code = _normalizeCode(product.code);
     final name = product.name.trim();
@@ -224,10 +224,12 @@ class LocalMasterRepository implements MasterRepository {
     final nowIso = DateTime.now().toIso8601String();
     final localPath = product.imageLocalPath?.trim();
     final remoteUrl = product.imageUrl?.trim();
+    final cleanDesc = product.description?.trim();
     final payload = {
       'warehouse_id': product.warehouseId,
       'code': code,
       'name': name,
+      'description': (cleanDesc == null || cleanDesc.isEmpty) ? null : cleanDesc,
       'pak_per_bal': product.pakPerBal,
       'pak_per_dus': product.pakPerDus,
       'default_modal_pak': modal,
@@ -277,6 +279,7 @@ class LocalMasterRepository implements MasterRepository {
         session.authToken!.isNotEmpty &&
         !session.authToken!.startsWith('local-token-');
 
+    String? uploadedServerUrl = remoteUrl;
     if (needsPhotoUpload &&
         session.isOnlineSimulated &&
         hasServerToken &&
@@ -295,6 +298,7 @@ class LocalMasterRepository implements MasterRepository {
           final data = resp.data?['data'] as Map<String, dynamic>?;
           final serverUrl = data?['image_url'] as String?;
           if (serverUrl != null && serverUrl.isNotEmpty) {
+            uploadedServerUrl = serverUrl;
             await db.update(
               'products',
               {
@@ -310,6 +314,20 @@ class LocalMasterRepository implements MasterRepository {
         // Offline-first guarantee: keep local photo if upload fails or network drops.
       }
     }
+
+    return product.copyWith(
+      id: savedEntityId,
+      code: code,
+      name: name,
+      description: (cleanDesc == null || cleanDesc.isEmpty) ? null : cleanDesc,
+      defaultModalPak: modal,
+      imageLocalPath:
+          (localPath == null || localPath.isEmpty) ? null : localPath,
+      imageUrl:
+          (uploadedServerUrl == null || uploadedServerUrl.isEmpty)
+              ? null
+              : uploadedServerUrl,
+    );
   }
 
   @override

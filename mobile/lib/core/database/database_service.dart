@@ -228,6 +228,13 @@ class DatabaseService {
         await db.execute('ALTER TABLE products ADD COLUMN image_url TEXT');
       }
     }
+    if (oldVersion < 7) {
+      final pCols = await db.rawQuery('PRAGMA table_info(products)');
+      final hasDescription = pCols.any((c) => c['name'] == 'description');
+      if (!hasDescription) {
+        await db.execute('ALTER TABLE products ADD COLUMN description TEXT');
+      }
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -339,6 +346,7 @@ class DatabaseService {
           'warehouse_id': (m['warehouse_id'] as num?)?.toInt(),
           'code': code,
           'name': m['name'] ?? code,
+          'description': m['description'],
           'pak_per_bal': (m['pak_per_bal'] as num?)?.toInt() ?? 1,
           'pak_per_dus': (m['pak_per_dus'] as num?)?.toInt(),
           'default_sell_price_pak': (m['default_sell_price_pak'] as num?)?.toInt() ?? 0,

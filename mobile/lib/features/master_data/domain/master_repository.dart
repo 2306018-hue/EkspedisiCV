@@ -6,7 +6,7 @@ abstract interface class MasterRepository {
   Future<void> setWarehouseActive(int id, bool isActive);
 
   Future<List<ProductEntity>> getProducts({required bool includeModal});
-  Future<void> saveProduct(ProductEntity product);
+  Future<ProductEntity> saveProduct(ProductEntity product);
   Future<void> setProductActive(int id, bool isActive);
 
   Future<List<BsCategoryEntity>> getBsCategories();

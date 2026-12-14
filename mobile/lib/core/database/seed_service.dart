@@ -74,6 +74,8 @@ abstract final class SeedService {
             'warehouse_id': 2,
             'code': 'PRD-01',
             'name': 'Basreng Pedas Daun Jeruk 100g',
+            'description':
+                'Basreng ikan renyah bumbu pedas gurih aroma daun jeruk segar, kemasan 100g, isi 20 pak per bal.',
             'pak_per_bal': 20,
             'pak_per_dus': null,
             'default_modal_pak': 3500,
@@ -86,6 +88,8 @@ abstract final class SeedService {
             'warehouse_id': 2,
             'code': 'PRD-02',
             'name': 'Makaroni Bantet Keju 100g',
+            'description':
+                'Makaroni bantet tekstur renyah bertabur bumbu keju gurih, kemasan 100g, isi 20 pak per bal.',
             'pak_per_bal': 20,
             'pak_per_dus': null,
             'default_modal_pak': 3200,
@@ -98,6 +102,8 @@ abstract final class SeedService {
             'warehouse_id': 1,
             'code': 'PRD-03',
             'name': 'Keripik Kaca Original 80g',
+            'description':
+                'Keripik kaca tipis renyah rasa original gurih alami, kemasan 80g, isi 25 pak per bal.',
             'pak_per_bal': 25,
             'pak_per_dus': null,
             'default_modal_pak': 2800,
@@ -110,6 +116,8 @@ abstract final class SeedService {
             'warehouse_id': 3,
             'code': 'PRD-04',
             'name': 'Wafer Cokelat Mini',
+            'description':
+                'Wafer lapis krim cokelat manis renyah ukuran mini, isi 12 pak per bal (24 pak per dus).',
             'pak_per_bal': 12,
             'pak_per_dus': 24,
             'default_modal_pak': 7500,
@@ -122,6 +130,8 @@ abstract final class SeedService {
             'warehouse_id': 1,
             'code': 'PRD-05',
             'name': 'Kacang Atom Gurih',
+            'description':
+                'Kacang tanah balut tepung renyah cita rasa bawang gurih, isi 20 pak per bal.',
             'pak_per_bal': 20,
             'pak_per_dus': null,
             'default_modal_pak': 3000,
@@ -134,6 +144,8 @@ abstract final class SeedService {
             'warehouse_id': 3,
             'code': 'PRD-06',
             'name': 'Biskuit Kelapa Renyah',
+            'description':
+                'Biskuit panggang gurih wangi kelapa alami tekstur renyah, isi 10 pak per bal (20 pak per dus).',
             'pak_per_bal': 10,
             'pak_per_dus': 20,
             'default_modal_pak': 8000,
@@ -143,34 +155,34 @@ abstract final class SeedService {
           });
         }
 
-        // 4. BS Categories (with required deduction_value)
+        // 4. BS Categories (based on pack content / isi per pak)
         final bsCountResult =
             await txn.rawQuery('SELECT COUNT(*) AS cnt FROM bs_categories');
         if (((bsCountResult.first['cnt'] as int?) ?? 0) == 0) {
           await txn.insert('bs_categories', {
             'id': 1,
-            'code': 'BS-REMUK',
-            'name': 'Remuk / Hancur',
+            'code': 'BS-ISI-1',
+            'name': 'BS Isi 1',
+            'default_warehouse_id': 1,
+            'deduction_value': 2000,
+            'is_active': 1,
+            'updated_at': now,
+          });
+          await txn.insert('bs_categories', {
+            'id': 2,
+            'code': 'BS-ISI-6',
+            'name': 'BS Isi 6',
             'default_warehouse_id': 2,
             'deduction_value': 2500,
             'is_active': 1,
             'updated_at': now,
           });
           await txn.insert('bs_categories', {
-            'id': 2,
-            'code': 'BS-EXP',
-            'name': 'Kedaluwarsa',
+            'id': 3,
+            'code': 'BS-ISI-10',
+            'name': 'BS Isi 10',
             'default_warehouse_id': 3,
             'deduction_value': 3000,
-            'is_active': 1,
-            'updated_at': now,
-          });
-          await txn.insert('bs_categories', {
-            'id': 3,
-            'code': 'BS-BOCOR',
-            'name': 'Kemasan Bocor / Melempem',
-            'default_warehouse_id': 1,
-            'deduction_value': 2000,
             'is_active': 1,
             'updated_at': now,
           });
@@ -209,6 +221,65 @@ abstract final class SeedService {
           });
         }
       });
+    }
+
+    // Upgrade legacy damage-based default BS categories to pack-isi BS categories.
+    await db.transaction((txn) async {
+      await txn.update(
+        'bs_categories',
+        {
+          'code': 'BS-ISI-1',
+          'name': 'BS Isi 1',
+          'deduction_value': 2000,
+          'updated_at': now,
+        },
+        where: 'code = ?',
+        whereArgs: ['BS-BOCOR'],
+      );
+      await txn.update(
+        'bs_categories',
+        {
+          'code': 'BS-ISI-6',
+          'name': 'BS Isi 6',
+          'deduction_value': 2500,
+          'updated_at': now,
+        },
+        where: 'code = ?',
+        whereArgs: ['BS-REMUK'],
+      );
+      await txn.update(
+        'bs_categories',
+        {
+          'code': 'BS-ISI-10',
+          'name': 'BS Isi 10',
+          'deduction_value': 3000,
+          'updated_at': now,
+        },
+        where: 'code = ?',
+        whereArgs: ['BS-EXP'],
+      );
+    });
+
+    // Backfill default product food descriptions cleanly on upgraded local DBs.
+    const defaultDescriptions = <String, String>{
+      'PRD-01':
+          'Basreng ikan renyah bumbu pedas gurih aroma daun jeruk segar, kemasan 100g, isi 20 pak per bal.',
+      'PRD-02':
+          'Makaroni bantet tekstur renyah bertabur bumbu keju gurih, kemasan 100g, isi 20 pak per bal.',
+      'PRD-03':
+          'Keripik kaca tipis renyah rasa original gurih alami, kemasan 80g, isi 25 pak per bal.',
+      'PRD-04':
+          'Wafer lapis krim cokelat manis renyah ukuran mini, isi 12 pak per bal (24 pak per dus).',
+      'PRD-05':
+          'Kacang tanah balut tepung renyah cita rasa bawang gurih, isi 20 pak per bal.',
+      'PRD-06':
+          'Biskuit panggang gurih wangi kelapa alami tekstur renyah, isi 10 pak per bal (20 pak per dus).',
+    };
+    for (final entry in defaultDescriptions.entries) {
+      await db.rawUpdate(
+        "UPDATE products SET description = ? WHERE code = ? AND (description IS NULL OR TRIM(description) = '')",
+        [entry.value, entry.key],
+      );
     }
 
     // 6. Seed Stores & Sample Special Prices independently so existing Module 1A DBs get them too.
