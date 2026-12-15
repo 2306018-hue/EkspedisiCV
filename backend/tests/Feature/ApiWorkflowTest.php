@@ -45,6 +45,8 @@ class ApiWorkflowTest extends TestCase
         $products = $boot->json('data.products');
         $this->assertNotEmpty($products);
         $this->assertArrayNotHasKey('default_modal_pak', $products[0]);
+        $this->assertArrayHasKey('description', $products[0]);
+        $this->assertNotEmpty($products[0]['description']);
 
         // Kru blocked from Bos-only endpoints
         $this->withToken($token)
@@ -207,6 +209,13 @@ class ApiWorkflowTest extends TestCase
             ])
             ->assertCreated()
             ->json('data.id');
+
+        // Empty prep trip (0 Pak) cannot be activated before loading stock
+        $this->withToken($bosToken)
+            ->withHeader('X-Device-Id', 'device-bos')
+            ->postJson("/api/v1/trips/{$tripId}/activate", ['primary_device_id' => 'device-bos'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'EMPTY_TRIP_STOCK');
 
         // TC-25: Finalizing OCR without uploaded photo_path fails
         $this->withToken($bosToken)

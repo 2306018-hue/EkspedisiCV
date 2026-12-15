@@ -71,21 +71,23 @@ Seluruh **26 Test Case** proyek dipetakan ke 4 teknik desain uji *Black-Box* IST
 ---
 
 ### 2. Pengujian White-Box / Otomatis (`flutter test` & `php artisan test`)
-> **Status Terkini**: Seluruh suite uji otomatis **sudah dibuat dan LULUS** setelah selesainya Modul 1–5B, sinkronisasi Data Master, adapter hardware Android, dan UI/UX Polish Pass.
+> **Status Terkini**: Seluruh suite uji otomatis **sudah dibuat dan LULUS** (`6 tests / 67 assertions` Laravel + `13 unit & widget tests` Flutter + `0 error / 0 warning` analyzer + `flutter build web` bersih) — rincian bukti eksekusi tersedia di [HASIL-PENGUJIAN-OTOMATIS-FINAL.md](../HASIL-PENGUJIAN-OTOMATIS-FINAL.md).
 
-#### A. *Unit Test* Flutter (`mobile/test/` — **11 Tests Passed**)
-- [domain_math_and_invariants_test.dart](../../mobile/test/domain_math_and_invariants_test.dart): konversi `Q = B*r_bal + D*r_dus + P`, *Moving Average HPP* (*round half up* `.5`), RBAC `ProductEntity.fromMap` untuk Kru (`TC-01`), deduksi sekuensial lintas mobil (`TC-09`), dan `Kas Wajib Setor` + kelebihan BS -> Deposit (`TC-16`, `TC-18`).
-- [ocr_matching_service_test.dart](../../mobile/test/ocr_matching_service_test.dart): normalisasi Unicode NFKC + full casefold + collapse whitespace, jarak `levenshteinRunes` & truncate 2 desimal, ambang pita warna `80.0%`/`50.0%`, evaluasi Konfigurasi A/B/C, skor `< 50%` -> `matchedProductId = null`, dan parsing nota multi-baris.
+#### A. *Unit & Widget Test* Flutter (`mobile/test/` — **13 Tests Passed**)
+- [domain_math_and_invariants_test.dart](../../mobile/test/domain_math_and_invariants_test.dart) (**5 tests**): konversi `Q = B*r_bal + D*r_dus + P`, *Moving Average HPP* (*round half up* `.5`), RBAC `ProductEntity.fromMap` untuk Kru (`TC-01`), deduksi sekuensial lintas mobil (`TC-09`), dan `Kas Wajib Setor` + kelebihan BS -> Deposit (`TC-16`, `TC-18`).
+- [ocr_matching_service_test.dart](../../mobile/test/ocr_matching_service_test.dart) (**6 tests**): normalisasi Unicode NFKC + full casefold + collapse whitespace, jarak `levenshteinRunes` & truncate 2 desimal, ambang pita warna `80.0%`/`50.0%`, evaluasi Konfigurasi A/B/C, skor `< 50%` -> `matchedProductId = null`, dan parsing nota multi-baris.
+- [responsive_and_rbac_widget_test.dart](../../mobile/test/responsive_and_rbac_widget_test.dart) (**2 widget tests**): verifikasi tata letak responsif 5 tab (`Beranda`, `Stok`, `Katalog`, `Transaksi`, `Lainnya`) pada HP (`390x844` + `Scan QR` FAB kanan bawah) & Tablet (`1024x768` + `NavigationRail`), akses `Tab Katalog` tanpa trip aktif, dan isolasi RBAC `kru` (`0%` modal/HPP/tombol `+ Produk`) pada `CatalogScreen`, `StoreOfferDialog`, serta `StockScreen`.
 - **Perintah Eksekusi**:
   ```powershell
   Set-Location d:\.MyProject\ngampasv2\mobile
-  flutter analyze --no-fatal-infos
-  flutter test
+  flutter pub get
+  flutter analyze --no-fatal-infos   # 0 error, 0 warning, 73 info
+  flutter test                       # 13 passed, 0 failed
   flutter build web --no-wasm-dry-run
   ```
 
-#### B. *Feature/API Test* Laravel (`backend/tests/Feature/` — **6 Tests / 63 Assertions Passed**)
-- Diuji langsung terhadap database MySQL uji `madi_jaya_ops_test` (`backend/phpunit.xml`), meliputi [ApiWorkflowTest.php](../../backend/tests/Feature/ApiWorkflowTest.php):
+#### B. *Feature/API Test* Laravel (`backend/tests/Feature/` — **6 Tests / 67 Assertions Passed**, `3874 ms`)
+- Diuji langsung terhadap database MySQL uji `madi_jaya_ops_test` (`backend/phpunit.xml`), meliputi **4 test workflow** di [ApiWorkflowTest.php](../../backend/tests/Feature/ApiWorkflowTest.php) serta `ExampleTest` (`Feature` & `Unit`), memverifikasi **59 endpoint `/api/v1`** dan **27 model Eloquent**:
   - **RBAC Security & Foto Produk**: memastikan user `kru` selalu mendapat `403` pada endpoint Bos, sync Master (`vehicles`), maupun `/api/v1/products/upload-photo`; `default_modal_pak` / `unit_cost_pak` / `net_profit` tidak pernah muncul di JSON `kru` (`TC-01`), sedangkan `image_url` foto produk yang diunggah Bos tetap tampil untuk Kru di `/master/bootstrap`.
   - **Transaction Atomicity & Ledger**: memastikan `PosService` me-rollback seluruh mutasi bila stok armada tidak cukup (`TC-12`) serta deduksi berurutan lintas mobil (`TC-09`).
   - **Idempotency & Client-UUID Sync**: memastikan `Idempotency-Key` mengembalikan `"idempotent_replay": true` (`TC-23`) dan `/api/v1/sync/push` menyelesaikan relasi via `client_uuid` serta sinkronisasi Data Master.

@@ -1,7 +1,7 @@
 # CV MADI JAYA — PROJECT PROGRESS TRACKER
 
-**Current Active Module**: Module 1–5B + Brand Assets (`app_icon`, `splash`, `thermal_logo_mono`) + Dynamic Product Photos + Full Verification Passed — Ready for Release APK Build & Field UAT
-**Last Updated**: 2026-12-12
+**Current Active Module**: Module 1–5B + 5-Tab Navigation & Dedicated Tab Katalog + Product Food Descriptions & Quick Create + Full Verification Passed — Ready for Release APK Build & Field UAT
+**Last Updated**: 2026-12-15
 
 ## Module Checklist
 - [x] **Module 0 — Setup & Contracts**: ERD (SQLite + MySQL) & `/api/v1` Contract Approved [x], `mobile/` Flutter + `sqflite_common_ffi_web` + Design System + Responsive HP/Tablet AppShell Initialized [x], `backend/` Laravel 13 + Sanctum + MySQL (`madi_jaya_ops`) Initialized [x]
@@ -31,7 +31,12 @@
     - [x] Server middlewares (`EnsureRole`, `EnsureIdempotency`, `EnsurePrimaryWriter` `409` on wrong `X-Device-Id`) & Role-filtered Resources (`ProductResource`, `InvoiceResource`, `FinanceController` strip modal/HPP/profit/commission for Kru; `image_url` exposed cleanly to both roles)
     - [x] Domain Services (`ClientUuidResolverService` parent/child `client_uuid` & code lookup, `MovingAverageCostService`, `StockLedgerService`, `WarehousePurchaseService`, `PosService`, `FinanceClosingService`, `SyncService` batch `/sync/push`) & **59 `/api/v1` endpoints** (including Bos-only `POST /products/upload-photo`)
     - [x] Mobile Integration: Sanctum `/auth/login` + `/master/bootstrap` (with offline/demo fallback), SQLite v6 offline-first product photos (`image_local_path`/`image_url`, `ProductThumbnail`, Store Offer Preview Dialog on `StockScreen`, POS Step 2 thumbnail), `SyncPayloadHydrator` + live Dio `/sync/push` (`TC-23`), & multipart OCR photo archive upload (`/ocr/upload-photo` -> `/ocr/finalize`, `TC-25`)
-    - [x] Final Verification: `php artisan test` (**6 tests, 63 assertions passed**), `flutter test` (**11 tests passed**), `flutter analyze --no-fatal-infos` (**0 error, 0 warning**), and `flutter build web --no-wasm-dry-run` (**passed**)
+    - [x] Final Verification: `php artisan test` (**6 tests, 67 assertions passed** dalam `3874 ms`), `flutter test` (**13 tests passed**), `flutter analyze --no-fatal-infos` (**0 error, 0 warning, 73 info**), `flutter build web --no-wasm-dry-run` (**passed**, `43.1s`) — lihat rincian di [HASIL-PENGUJIAN-OTOMATIS-FINAL.md](HASIL-PENGUJIAN-OTOMATIS-FINAL.md)
+- [x] **Navigation Overhaul, Tab Katalog & Product Creation UX (SQLite v7)**:
+  - [x] **Uniform 5-Tab Navigation (`AppShell` & `app_router.dart`)**: `Beranda` | `Stok` | `Katalog` (`/katalog`) | `Transaksi` | `Lainnya` on both HP (bottom bar + bottom-right blue `Scan QR` FAB on tabs `0..3`) & Tablet (left `NavigationRail` with top `Scan` button).
+  - [x] **Product `description` + Photo Form (`ProductFormSheet`)**: Backend migration (`2026_12_15_000001_add_description_to_products_table`) + SQLite v7 `description`, explicit **Kamera**/**Galeri** photo picker + food description field, 1-col sheet (HP) & 2-col 680dp modal (Tablet).
+  - [x] **Dedicated `Tab Katalog` + Compact `Tab Stok`**: `CatalogScreen` always open to Bos & Kru even when no trip is active (2/3/4-col gallery + filters `Semua | Dibawa di Mobil | Tidak Dibawa` + warehouse chips + `StoreOfferDialog` zoomable photo without modal/HPP); `StockScreen` cards stripped of thumbnails with `Detail` indicator opening full detail sheet (`Mode Penawaran`).
+  - [x] **Searchable Product Picker & Quick `+ Tambah Produk Baru`**: Searchable bottom sheet (`SearchableProductPickerSheet`) + Bos-only quick `+ Produk Baru` in `OcrPurchaseScreen` & `WarehousePurchaseScreen` pre-filling name/warehouse/cost and learning warehouse OCR aliases automatically.
 
 ## Black-Box Test Case Status (`TC-01` – `TC-26`)
 | Range | Focus Area | Status |

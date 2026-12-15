@@ -35,12 +35,12 @@ Bayangkan sistem ini punya beberapa buku catatan yang rapi agar angka tidak pern
 
 ## Bagian B — Penjelasan Profesional (Software Engineering)
 
-### 1. Inventaris Lengkap Skema Tabel (SQLite v6 vs MySQL)
-Pada sisi mobile (`mobile/lib/core/database/local_schema.dart`, versi `6`) terdapat **29 tabel** SQLite, dan pada sisi server (`backend/database/migrations/`) seluruh tabel operasional & sinkronisasi direplikasi ke **MySQL 8.0**:
+### 1. Inventaris Lengkap Skema Tabel (SQLite v7 vs MySQL)
+Pada sisi mobile (`mobile/lib/core/database/local_schema.dart`, versi `7`) terdapat **29 tabel** SQLite, dan pada sisi server (`backend/database/migrations/`) seluruh tabel operasional & sinkronisasi direplikasi ke **MySQL 8.0**:
 
 | Kelompok | Nama Tabel (`mobile/` SQLite & `backend/` MySQL) | Kolom Kunci / Catatan Sinkronisasi |
 | :--- | :--- | :--- |
-| **Identitas & Master** | `users`, `warehouses`, `products`, `bs_categories`, `vehicles`, `stores`, `store_product_prices` | `warehouses.payable_balance`; `products.warehouse_id` FK -> `warehouses` & `image_path` (MySQL) / `image_local_path`, `image_url` (SQLite); `bs_categories.deduction_value`; `vehicles.vehicle_type`; `stores` (`client_uuid` UNIQUE, `qr_token` UNIQUE, `deposit_balance`) |
+| **Identitas & Master** | `users`, `warehouses`, `products`, `bs_categories`, `vehicles`, `stores`, `store_product_prices` | `warehouses.payable_balance`; `products.warehouse_id` FK -> `warehouses`, `description` (deskripsi makanan), & `image_path` (MySQL) / `image_local_path`, `image_url` (SQLite); `bs_categories.deduction_value`; `vehicles.vehicle_type`; `stores` (`client_uuid` UNIQUE, `qr_token` UNIQUE, `deposit_balance`) |
 | **Trip & Stok** | `trips`, `trip_vehicles`, `warehouse_purchases`, `warehouse_purchase_items`, `stock_mutations`, `stock_transfers` | `trips.client_uuid` UNIQUE, `primary_device_id`; `warehouse_purchases` (`source_type`, `photo_path`, `payment_status`, `paid_amount`, `bs_origin_total`, `bs_credit_actual`, `bs_variance`); `stock_mutations` (`client_uuid` UNIQUE per baris mutasi) |
 | **POS, BS & Kas** | `store_visits`, `invoices`, `invoice_items`, `invoice_item_allocations`, `bs_returns`, `bs_return_items`, `store_deposit_mutations`, `payments`, `trip_expenses` | `store_visits` (`started_at`, `ended_at` terpisah dari `invoices.printed_at`); `invoice_item_allocations` menyimpan `vehicle_id` & `unit_cost_pak` untuk revisi & HPP akurat; `payments` (`method`, `payment_scope`, `validation_status`) |
 | **OCR, Tutup Trip & Audit** | `product_aliases`, `ocr_drafts`, `trip_closings`, `audit_logs` | `UNIQUE(warehouse_id, normalized_alias)` pada `product_aliases`; `trip_closings` (`UNIQUE(trip_id)`) menyimpan snapshot tutup trip; `audit_logs` (`before_json`, `after_json`, `reason`, `device_id`) |

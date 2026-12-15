@@ -113,7 +113,7 @@ Atau tentukan URL API secara eksplisit:
 ```powershell
 flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
-- Aplikasi otomatis dibungkus `MobileViewportFrame` dengan switcher ukuran **`HP (430px)`** dan **`Tablet (840px)`**.
+- Aplikasi otomatis dibungkus `MobileViewportFrame` dengan switcher ukuran **`HP (430px)`** dan **`Tablet (860px)`**.
 - Jika server Laravel belum dijalankan saat presentasi offline di Chrome, akun demo `bos`/`bos123` dan `kru`/`kru123` tetap bisa masuk via fallback lokal (`local-token-*`). Saat server Laravel berjalan di port `8000`, login otomatis memakai token **Sanctum** nyata dan menjalankan `/api/v1/master/bootstrap`, `/api/v1/sync/push`, serta `/api/v1/ocr/upload-photo`.
 
 #### B. Menjalankan di HP Android Fisik (Jaringan Wi-Fi Lokal yang Sama)

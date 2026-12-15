@@ -36,41 +36,43 @@ Hanya ada **2 peran** di aplikasi ini:
 - **Bos (Manajer Konvoi)**: Memegang kendali penuh. Hanya Bos yang bisa melihat **harga modal, HPP, estimasi laba, komisi kru**, mengelola Data Master (Gudang, Produk, Kategori BS, Armada, Harga Khusus Toko), membuat & menutup perjalanan, memindai nota gudang (OCR) + kamus alias, menyetujui transfer bank, memindahkan kendali HP Utama, dan mencadangkan data.
 - **Kru (Petugas Lapangan)**: Fokus melayani toko di jalan. Bisa membuka katalog & sisa stok mobil, melayani scan QR toko & cetak nota, menerima retur BS, mencatat barang rusak di mobil, pindah barang antar-mobil, catat biaya jalan (bensin/tol/makan), mendaftarkan toko baru di jalan, serta menerima pelunasan tunai tagihan lama. **Semua informasi modal dan laba disembunyikan total dari layar Kru.**
 
-### 5. Peta 5 Navigasi Utama di Aplikasi
-Tampilan bawah HP dibuat sederhana dengan **4 Tab + 1 Tombol Bulat Scan di Tengah**, ditambah 1 baris status tipis di paling atas layar:
-`[ Beranda ]   [ Stok ]   (( 📷 Scan ))   [ Transaksi ]   [ Lainnya ]`
+### 5. Peta 5 Tab Navigasi Utama & Tombol Scan QR
+Tampilan aplikasi kini memakai **5 Tab Seragam** (`Beranda`, `Stok`, `Katalog`, `Transaksi`, `Lainnya`), ditambah **Tombol Scan QR** (melayang di pojok kanan bawah pada HP, dan berada di bagian atas menu kiri pada Tablet) serta 1 baris status tipis di paling atas layar:
+`[ Beranda ]   [ Stok ]   [ Katalog ]   [ Transaksi ]   [ Lainnya ]`  (+ Tombol `📷 Scan QR`)
 
-- **Baris Status Paling Atas (*Top Status Bar*)**: Selalu terlihat di atas layar, berisi logo kecil **MJ**, status perjalanan saat ini (`Persiapan` / `Trip Aktif • X Mobil`), status koneksi (`Tersimpan` / `Menunggu Sinyal` / `Gagal`), dan status HP (`HP Utama • Bos/Kru` atau `Mode Lihat`), plus **tombol kecil untuk menyembunyikan menu bawah** jika Bos/Kru butuh layar yang lebih lega (muncul tombol kapsul `Tampilkan Menu` di pojok kanan bawah untuk memunculkannya lagi).
+- **Baris Status Paling Atas (*Top Status Bar*)**: Selalu terlihat di atas layar, berisi logo kecil **MJ**, status perjalanan saat ini (`Persiapan` / `Trip Aktif • X Mobil`), status koneksi (`Tersimpan` / `Menunggu Sinyal` / `Gagal`), dan status HP (`HP Utama • Bos/Kru` atau `Mode Lihat`). Sementara tombol **sembunyikan menu** terpasang langsung di sisi navigasi (ikon panah bawah `v` di pojok kanan menu bawah pada HP, atau tombol `Tutup` di menu kiri pada Tablet) — saat disembunyikan, muncul kapsul **`Tampilkan Menu`** di posisi sudut yang sesuai (`kanan bawah` untuk HP, `kiri bawah` untuk Tablet).
 1. **Tab `Beranda` (Pusat Aksi Hari Ini)**:
-   - Jika belum ada perjalanan (Bos): tombol **Buat Perjalanan Baru**.
-   - Jika masih Persiapan (Bos): daftar ceklis persiapan (Stok Sisa Kemarin, Beli Gudang Manual/OCR, Cek Muatan & Prioritas Mobil) + tombol **Mulai Perjalanan**.
+   - Jika belum ada perjalanan (Bos): tombol **Mulai Perjalanan** (langsung ke pemilihan mobil & lanjut ke Scan OCR nota muat gudang).
+   - Jika masih Persiapan (Bos): daftar ceklis persiapan (Stok Sisa Kemarin + ringkasan muatan per mobil, Scan OCR Nota Muat & Sortir Mobil / Input Manual, Cek Muatan & Prioritas Mobil) + tombol **Aktifkan & Berangkatkan Konvoi**.
    - Jika Trip Aktif (Bos & Kru): kartu perjalanan aktif + 3 pintasan cepat jalan (**Pindah Mobil**, **Biaya Jalan**, **Rusak di Mobil**); khusus Bos ditambah tombol **Rekonsiliasi & Tutup Trip**.
    - Angka ringkasan di bawahnya otomatis menyesuaikan peran (Kru tidak melihat kolom laba/kas wajib setor rahasia Bos).
-2. **Tab `Stok` (Muatan Armada)**:
-   - `Stok Normal`: daftar barang, foto kemasan, harga jual, dan sisa stok masing-masing mobil (dalam Bal & Pak). **Ketuk foto produk** untuk membuka pratinjau besar (**Mode Penawaran Toko**) saat menunjukkan barang ke pemilik warung tanpa membuka info modal. Khusus Bos ada tombol atur **Urutan Potong Mobil** dan info modal barang.
+2. **Tab `Stok` (Fokus Muatan & Logistik Armada)**:
+   - `Stok Normal`: daftar logistik barang yang ringkas & cepat dipindai (kode, nama, total Pak/Bal, harga jual, dan sisa per mobil) + tombol **`Detail`**. Ketuk kartu/Detail untuk melihat foto kemasan, deskripsi produk, rincian per mobil (HPP khusus Bos), dan tombol **Mode Penawaran**. Khusus Bos ada tombol `+ Beli` dan **Prioritas Potong Mobil**.
    - `Barang BS`: daftar barang BS yang dibawa pulang, otomatis dikelompokkan per Gudang Pemasok dan Kategori BS agar mudah ditebus nanti.
    - `Pindah Mobil`: riwayat perpindahan barang antar-mobil + tombol `+ Pindah Barang`.
-3. **Tombol Bulat Tengah `(( 📷 Scan ))`**:
+3. **Tab `Katalog` (Galeri Foto & Penawaran Toko)**:
+   - Selalu terbuka untuk **Bos & Kru** kapan saja (bahkan sebelum trip dibuat) untuk menawarkan produk ke pemilik warung.
+   - Menampilkan galeri foto snack 2–4 kolom, status **Dibawa di Mobil** / **Tidak Dibawa**, pencarian nama/rasa/kode, filter Gudang Pemasok, serta tombol `+ Produk` khusus Bos. Ketuk kartu produk untuk membuka **Mode Penawaran Toko** (foto dapat diperbesar, deskripsi makanan lengkap, harga Pak & Bal, dan 100% bebas modal/HPP).
+4. **Tombol `📷 Scan QR` (FAB Kanan Bawah di HP / Paling Atas di Tablet)**:
    - Jika Trip sudah **Aktif**: langsung membuka alur 4 langkah melayani toko (Scan QR -> Keranjang -> Retur BS -> Bayar & Nota).
    - Jika Trip masih **Persiapan** (khusus Bos): langsung menawarkan pintasan **Pindai Nota Gudang (OCR)** atau **Input Manual**.
    - Jika **Belum Ada Trip**: memunculkan pengingat ramah untuk memulai perjalanan terlebih dahulu.
-4. **Tab `Transaksi` (Urusan Pelanggan & Toko)**:
+5. **Tab `Transaksi` (Urusan Pelanggan & Toko)**:
    - `Riwayat Nota`: daftar semua nota perjalanan aktif, cetak ulang, bagikan WhatsApp, ekspor PDF, atau revisi nota ber-alasan.
    - `Daftar Toko`: buku alamat semua toko/warung, pencarian cepat, cetak/lihat kartu QR toko ber-kop **CV MADI JAYA**, tombol cepat **Layani Toko Ini**, dan halaman **Detail Toko** lengkap (riwayat transaksi, hutang, BS/deposit jika ada, serta harga khusus).
    - `Tagihan`: daftar tagihan belum lunas urut dari yang paling dekat atau lewat jatuh tempo, siap terima bayar tunai/transfer.
    - `Transfer` *(Khusus Bos)*: daftar pembayaran transfer dari toko yang menunggu dicek mutasi rekening dan disetujui/ditolak Bos.
-5. **Tab `Lainnya` (Keuangan, Pengaturan & Data Master)**:
+6. **Tab `Lainnya` (Keuangan, Pengaturan & Data Master)**:
    - Untuk **Bos & Kru**: `Buku Kas & Biaya Jalan`, `Status Kirim & HP Utama`, dan `Akun & Keluar`.
-   - Khusus **Bos**: `Data Master` (Gudang, Produk + Foto Opsional, Kategori BS, Armada), `Pembelian Gudang & Kamus Alias`, `Rekonsiliasi & Tutup Trip`, dan `Cadangan & Pemulihan`.
+   - Khusus **Bos**: `Data Master` (Gudang, Produk + Foto Kamera/Galeri + Deskripsi Makanan, Kategori BS, Armada), `Pembelian Gudang & Kamus Alias` (mendukung cari produk & `+ Tambah Produk Baru` langsung), `Rekonsiliasi & Tutup Trip`, dan `Cadangan & Pemulihan`.
 
 ### 6. Alur Lengkap 7 Fase Perjalanan Distribusi
-1. **Fase 1 — Buat Perjalanan Baru (Bos)**: Bos memilih armada mobil yang berangkat hari ini, menentukan urutan mobil mana yang stoknya dipotong lebih dulu, dan mengisi uang jalan awal (jika ada). Sistem otomatis memindahkan sisa stok bagus dari trip kemarin sebagai modal muatan hari ini.
-2. **Fase 2 — Muat Barang & Penebusan BS di Gudang (Bos)**: Bos membeli barang baru di gudang pemasok (ketik manual atau scan foto nota lewat OCR). Jika ada tagihan lama di gudang tersebut, sistem memperingatkan Bos lebih dulu. Bos juga bisa menebus barang BS trip kemarin ke gudang asal.
-3. **Fase 3 — Mulai Perjalanan Aktif (Bos -> Lapangan)**: Bos menekan tombol **Mulai Perjalanan**. Perangkat tersebut terkunci menjadi **HP Utama Pencatat** agar pencatatan lapangan tunggal dan rapi.
-4. **Fase 4 — Keliling Melayani Toko (`Scan` 4 Langkah)**: Kru/Bos memindai QR toko (atau ketik kode toko + alasan, atau daftarkan warung baru). Sistem memeriksa apakah toko punya hutang jatuh tempo yang memblokir nota baru. Selanjutnya pilih barang, catat retur BS (jika ada), lalu selesaikan pembayaran dan cetak nota termal / kirim WhatsApp / simpan PDF.
-5. **Fase 5 — Kejadian Khusus di Jalan**: Jika butuh pindah muatan antar-mobil (`Pindah Mobil`), barang penyok/rusak di bak mobil (`Rusak di Mobil`), salah ketik jumlah di nota (`Revisi Nota` wajib alasan), bayar tol/bensin (`Biaya Jalan`), atau toko melunasi nota lama (`Tagihan`), semua tercatat otomatis tanpa merusak kas.
-6. **Fase 6 — Validasi Transfer & Rekonsiliasi (Bos)**: Bos memeriksa transfer masuk dari toko. Jika ternyata toko sudah terlanjur bayar tunai di jalan (*bentrok bayar*), catatan uang tunai asli tidak dihapus, melainkan kelebihannya dijadikan **Deposit Toko** atau **Pengembalian Tunai** dengan alasan tercatat.
-7. **Fase 7 — Tutup & Kunci Trip (Bos)**: Bos melihat **Kas Wajib Setor**, **Laba Kotor/Bersih**, memasukkan **Komisi Kru** (dibayar Bos dari luar uang kas mobil), lalu mengunci perjalanan agar data historis tidak bisa diubah lagi selamanya.
+1. **Fase 1 & 2 — Mulai Perjalanan & Scan OCR Muat ke Mobil 1–3 (Bos)**: Bos menekan **Mulai Perjalanan**, memilih armada mobil yang berangkat hari ini, menyusun prioritas pemotongan stok, mengisi uang jalan awal (opsional), lalu langsung diarahkan ke **Scan OCR Nota Gudang** untuk memindai nota muat dan menyortir barang masuk ke Mobil 1–3. Setelah finalisasi, aplikasi otomatis kembali ke **Beranda** (sisa stok bagus dari trip kemarin otomatis ikut terbawa di mobil masing-masing tanpa mencampur BS).
+2. **Fase 3 — Aktifkan & Berangkatkan Konvoi (Bos -> Lapangan)**: Dari Checklist Persiapan di Beranda, Bos memastikan muatan per mobil sudah sesuai lalu menekan **Aktifkan & Berangkatkan Konvoi**. Perangkat tersebut terkunci menjadi **HP Utama Pencatat** agar pencatatan lapangan tunggal dan rapi.
+3. **Fase 4 — Keliling Melayani Toko (`Scan` 4 Langkah)**: Kru/Bos memindai QR toko (atau ketik kode toko + alasan, atau daftarkan warung baru). Sistem memeriksa apakah toko punya hutang jatuh tempo yang memblokir nota baru. Selanjutnya pilih barang, catat retur BS (jika ada), lalu selesaikan pembayaran dan cetak nota termal / kirim WhatsApp / simpan PDF.
+4. **Fase 5 — Kejadian Khusus di Jalan**: Jika butuh pindah muatan antar-mobil (`Pindah Mobil`), barang penyok/rusak di bak mobil (`Rusak di Mobil`), salah ketik jumlah di nota (`Revisi Nota` wajib alasan), bayar tol/bensin (`Biaya Jalan`), atau toko melunasi nota lama (`Tagihan`), semua tercatat otomatis tanpa merusak kas.
+5. **Fase 6 — Validasi Transfer & Rekonsiliasi (Bos)**: Bos memeriksa transfer masuk dari toko. Jika ternyata toko sudah terlanjur bayar tunai di jalan (*bentrok bayar*), catatan uang tunai asli tidak dihapus, melainkan kelebihannya dijadikan **Deposit Toko** atau **Pengembalian Tunai** dengan alasan tercatat.
+6. **Fase 7 — Catatan Akhir & Tutup/Kunci Trip (Bos)**: Saat perjalanan selesai, Bos membuka **Rekonsiliasi & Tutup Trip** yang merangkum lengkap **Kas Wajib Setor & Transfer**, **Laba/Komisi**, **Total Barang BS** (urut isi kemasan dari terkecil seperti Isi 6/Bal, asal toko & gudang), **Hutang Tiap Toko**, dan **Sisa Barang yang Tidak Keluar** (siap ekspor **PDF Laporan Akhir Trip**), lalu mengunci perjalanan agar data historis tidak bisa diubah lagi selamanya.
 
 ---
 
@@ -92,16 +94,17 @@ Sistem distribusi CV Madi Jaya memodelkan domain *multi-vehicle mobile convoy sa
 | **Aktor** | 2 peran terautentikasi (`bos`, `kru`); Toko & Gudang hanya sebagai entitas data | Akun login mandiri untuk Pemilik Toko / Admin Gudang |
 
 ### 3. Spesifikasi Navigasi & Tata Letak Adaptif (`AppShell` & `app_router.dart`)
-- **Shell Navigation**: Diimplementasikan lewat `StatefulShellRoute.indexedStack` (`mobile/lib/core/router/app_router.dart`) dengan 4 branch:
+- **Shell Navigation**: Diimplementasikan lewat `StatefulShellRoute.indexedStack` (`mobile/lib/core/router/app_router.dart`) dengan **5 branch seragam**:
   - Branch `0`: `/beranda` (`HomeScreen`)
-  - Branch `1`: `/stok` (`StockScreen`: tab `Stok Normal` + thumbnail/dialog *Mode Penawaran Toko* aman Kru, `Barang BS`, `Pindah Mobil`)
-  - Center FAB (`FloatingActionButton` pada `AppShell` di `mobile/lib/features/shell/app_shell.dart`): mendorong `/pos/visit` (`PosWizardScreen`) saat `tripPhase == 'active'`, sheet pilihan OCR/Manual saat `tripPhase == 'prep' && isBos`, atau Bottom Sheet informasi saat tidak ada trip aktif / `!isPrimaryWriter`.
-  - Branch `2`: `/transaksi` (`TransactionsScreen`: tab `Riwayat Nota`, `Daftar Toko`, `Tagihan`, + `Transfer` eksklusif Bos via `BankTransferTab`)
-  - Branch `3`: `/lainnya` (`MoreScreen`: menu bersama & menu khusus Bos)
+  - Branch `1`: `/stok` (`StockScreen`: tab `Stok Normal` ringkas + sheet Detail & *Mode Penawaran*, `Barang BS`, `Pindah Mobil`)
+  - Branch `2`: `/katalog` (`CatalogScreen`: galeri foto produk 2/3/4 kolom selalu aktif walau `currentTrip == null`, filter status bawa & gudang, dialog zoomable `StoreOfferDialog` bebas modal/HPP)
+  - Branch `3`: `/transaksi` (`TransactionsScreen`: tab `Riwayat Nota`, `Daftar Toko`, `Tagihan`, + `Transfer` eksklusif Bos via `BankTransferTab`)
+  - Branch `4`: `/lainnya` (`MoreScreen`: menu bersama & menu khusus Bos)
+  - **Scan QR Action**: Pada HP (`width < 600dp`), `FloatingActionButton.extended` biru kanan bawah (`Scan QR`, tampil di branch operasional `0..3`); pada Tablet (`width >= 600dp`), tombol `Scan` paling atas di `_TabletNavigationRail` — mendorong `/pos/visit` (`PosWizardScreen`) saat `tripPhase == 'active'`, sheet OCR/Manual saat `tripPhase == 'prep' && isBos`, atau Bottom Sheet info saat trip nonaktif / `!isPrimaryWriter`.
 - **Adaptivitas HP & Tablet**:
-  - Layar sempit (`width < 600dp`): Bottom Navigation Bar + Center FAB (`#0F4C81`), konten single-column (`MobileViewportFrame` `430px` pada Chrome Preview).
-  - Layar lebar (`width >= 600dp` atau switcher `Tablet (840px)`): `NavigationRail` di kiri dengan tombol `Scan` menonjol, serta grid 2 kolom (`ResponsiveGrid`).
-- **Collapsible Navigation**: `TopStatusBar` menyediakan kontrol toggle pada `bottomNavVisibleProvider` (`app_session_provider.dart`) yang menyembunyikan/menampilkan navigasi bawah atau rel kiri serta memunculkan kapsul floating `Tampilkan Menu`.
+  - Layar sempit (`width < 600dp`): 5 Bottom Tabs simetris + Bottom-Right `Scan QR` FAB (`#0F4C81`), konten single-column (`MobileViewportFrame` `430px` pada Chrome Preview).
+  - Layar lebar (`width >= 600dp` atau switcher `Tablet (860px)`): `NavigationRail` di kiri dengan tombol `Scan` di atas diikuti 5 menu yang sama, grid 2–3 kolom (`ResponsiveGrid` / `CatalogScreen` 3–4 kolom), serta dialog 2 kolom (`ProductFormSheet`).
+- **Collapsible Navigation**: Kontrol sembunyikan menu terpasang langsung di dalam navigasi (`AppShell`: sisi kanan Bottom Navigation Bar pada HP dan bagian bawah `_TabletNavigationRail` pada Tablet) melalui `navHiddenProvider` (`app_session_provider.dart`), dan memunculkan kapsul floating `Tampilkan Menu` sejajar di pojok kanan bawah (HP) atau kiri bawah (Tablet).
 - **Route Guards**: `GoRouter.redirect` memeriksa `isAuthenticated`, `AppRoutes.bosOnlyPrefixes` (`/master-data`, `/trip-prep`, `/warehouse-purchase`, `/ocr-purchase`, `/ocr-aliases`, `/bank-validation`, `/trip-closing`, `/backup-restore`), dan `AppRoutes.activeTripPrefixes` (`/pos`, `/stock-transfer`).
 
 ### 4. Siklus State Machine Perjalanan (`trips.status`)
