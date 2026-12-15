@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design_system/design_system.dart';
 import '../../../core/router/app_router.dart';
+import '../../catalog/presentation/store_offer_dialog.dart';
 import '../../pos/presentation/pos_providers.dart';
 import '../../shell/app_session_provider.dart';
 import '../../trips/domain/trip_entities.dart';
@@ -148,149 +149,32 @@ class _NormalStockTab extends ConsumerWidget {
     BuildContext context,
     ProductFleetStock item,
   ) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const StatusPill(
-                      label: 'Mode Penawaran Toko',
-                      tone: StatusTone.primary,
-                      compact: true,
-                      icon: Icons.storefront_outlined,
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Tutup',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Center(
-                  child: ProductThumbnail(
-                    imageLocalPath: item.imageLocalPath,
-                    imageUrl: item.imageUrl,
-                    size: 180,
-                    radius: 14,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Center(
-                  child: StatusPill(
-                    label: item.productCode,
-                    tone: StatusTone.neutral,
-                    compact: true,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  item.productName,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryContainer.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(
-                      AppSpacing.controlRadius,
-                    ),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Harga Jual / Pak',
-                        style: AppTypography.metadata(ctx),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        formatRupiah(item.defaultSellPricePak),
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                          fontFeatures: AppTypography.tabular,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '1 Bal (${item.pakPerBal} Pak) = ${formatRupiah(item.sellPriceBal)}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTypography.tabular,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.successBg,
-                    borderRadius: BorderRadius.circular(
-                      AppSpacing.controlRadius,
-                    ),
-                    border: Border.all(
-                      color: AppColors.success.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Text(
-                    'Stok Armada Tersedia: ${formatPakWithBal(item.totalQtyPak, item.pakPerBal)}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.success,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: AppTypography.tabular,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppButton(
-                  label: 'Tutup Pratinjau',
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    StoreOfferDialog.show(
+      context,
+      code: item.productCode,
+      name: item.productName,
+      warehouseName: item.warehouseName,
+      description: item.description,
+      pakPerBal: item.pakPerBal,
+      pakPerDus: item.pakPerDus,
+      sellPricePak: item.defaultSellPricePak,
+      imageLocalPath: item.imageLocalPath,
+      imageUrl: item.imageUrl,
+      carriedQtyPak: item.totalQtyPak,
     );
   }
 
   void _showProductStockDetail(BuildContext context, ProductFleetStock item) {
+    final cleanDesc = item.description?.trim();
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.md,
@@ -301,19 +185,94 @@ class _NormalStockTab extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                item.productName,
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+              SheetHeader(
+                title: item.productName,
+                subtitle:
+                    '${item.productCode} • ${item.warehouseName ?? 'Gudang Asal'}',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProductThumbnail(
+                    imageLocalPath: item.imageLocalPath,
+                    imageUrl: item.imageUrl,
+                    size: 88,
+                    radius: 12,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${formatRupiah(item.defaultSellPricePak)} / Pak',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                            fontFeatures: AppTypography.tabular,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '1 Bal (${item.pakPerBal} Pak) = ${formatRupiah(item.sellPriceBal)}'
+                          '${item.pakPerDus != null ? ' • 1 Dus = ${item.pakPerDus} Pak' : ''}',
+                          style: AppTypography.metadata(ctx).copyWith(
+                            fontFeatures: AppTypography.tabular,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        StatusPill(
+                          label:
+                              'Total Armada: ${formatPakWithBal(item.totalQtyPak, item.pakPerBal)}',
+                          tone: item.totalQtyPak > 0
+                              ? StatusTone.success
+                              : StatusTone.neutral,
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.canvas,
+                  borderRadius: BorderRadius.circular(AppSpacing.controlRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Deskripsi Produk',
+                      style: AppTypography.metadata(ctx).copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      (cleanDesc != null && cleanDesc.isNotEmpty)
+                          ? cleanDesc
+                          : 'Belum ada deskripsi produk.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontStyle: (cleanDesc == null || cleanDesc.isEmpty)
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                        color: (cleanDesc != null && cleanDesc.isNotEmpty)
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${item.productCode} • Harga Jual: ${formatRupiah(item.defaultSellPricePak)}/Pak (${formatRupiah(item.sellPriceBal)}/Bal)',
-                style: AppTypography.metadata(ctx),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               for (final vs in item.vehicleStocks) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -363,9 +322,27 @@ class _NormalStockTab extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: AppSpacing.sm),
-              AppButton(
-                label: 'Tutup',
-                onPressed: () => Navigator.of(ctx).pop(),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Mode Penawaran',
+                      icon: Icons.storefront_outlined,
+                      variant: AppButtonVariant.secondary,
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _showStoreOfferPreviewDialog(context, item);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Tutup',
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -542,72 +519,87 @@ class _NormalStockTab extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ProductThumbnail(
-                                    imageLocalPath: item.imageLocalPath,
-                                    imageUrl: item.imageUrl,
-                                    size: 52,
-                                    radius: 8,
-                                    onTap: () => _showStoreOfferPreviewDialog(
-                                      context,
-                                      item,
+                                  Expanded(
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        StatusPill(
+                                          label: item.productCode,
+                                          tone: StatusTone.primary,
+                                          compact: true,
+                                        ),
+                                        StatusPill(
+                                          label: formatPakWithBal(
+                                            validVehicleId != null
+                                                ? item.qtyForVehicle(
+                                                    validVehicleId,
+                                                  )
+                                                : item.totalQtyPak,
+                                            item.pakPerBal,
+                                          ),
+                                          tone: StatusTone.success,
+                                          compact: true,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.canvas,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          children: [
-                                            StatusPill(
-                                              label: item.productCode,
-                                              tone: StatusTone.primary,
-                                              compact: true,
-                                            ),
-                                            StatusPill(
-                                              label: formatPakWithBal(
-                                                validVehicleId != null
-                                                    ? item.qtyForVehicle(
-                                                        validVehicleId,
-                                                      )
-                                                    : item.totalQtyPak,
-                                                item.pakPerBal,
-                                              ),
-                                              tone: StatusTone.success,
-                                              compact: true,
-                                            ),
-                                          ],
+                                        Icon(
+                                          Icons.info_outline,
+                                          size: 13,
+                                          color: AppColors.primary,
                                         ),
-                                        const SizedBox(height: AppSpacing.xs),
+                                        SizedBox(width: 4),
                                         Text(
-                                          item.productName,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Jual: ${formatRupiah(item.defaultSellPricePak)}/Pak • ${formatRupiah(item.sellPriceBal)}/Bal',
-                                          style: AppTypography.metadata(
-                                            context,
-                                          ).copyWith(
-                                            fontFeatures: AppTypography.tabular,
+                                          'Detail',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primary,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                item.productName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Jual: ${formatRupiah(item.defaultSellPricePak)}/Pak • ${formatRupiah(item.sellPriceBal)}/Bal',
+                                style: AppTypography.metadata(
+                                  context,
+                                ).copyWith(
+                                  fontFeatures: AppTypography.tabular,
+                                ),
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Wrap(
@@ -654,23 +646,76 @@ class _TransferHistoryTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final transfersAsync = ref.watch(tripTransfersProvider);
     final canTransfer = isPrimaryWriter && (trip.isActive || (isBos && trip.isPrep));
+    final isTablet = isTabletLayout(context);
+    final actionLabel = canTransfer
+        ? 'Pindah Barang Antar-Mobil'
+        : !isPrimaryWriter
+            ? 'Mode Lihat (Terkunci)'
+            : 'Tersedia Saat Perjalanan Aktif';
 
     return Column(
       children: [
         Container(
           color: AppColors.surface,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: AppButton(
-            label: canTransfer
-                ? 'Pindah Barang Antar-Mobil'
-                : !isPrimaryWriter
-                    ? 'Mode Lihat (Terkunci)'
-                    : 'Tersedia Saat Perjalanan Aktif',
-            icon: canTransfer ? Icons.swap_horiz : Icons.lock_outline,
-            onPressed: canTransfer
-                ? () => StockTransferSheet.show(context, trip)
-                : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
+          child: isTablet
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Perpindahan Barang Antar-Mobil',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'Saldo tetap seimbang dan membawa HPP asalnya.',
+                            style: AppTypography.metadata(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    ElevatedButton.icon(
+                      onPressed: canTransfer
+                          ? () => StockTransferSheet.show(context, trip)
+                          : null,
+                      icon: Icon(
+                        canTransfer ? Icons.swap_horiz : Icons.lock_outline,
+                        size: 18,
+                      ),
+                      label: Text(
+                        actionLabel,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 48),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.controlRadius,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : AppButton(
+                  label: actionLabel,
+                  icon: canTransfer ? Icons.swap_horiz : Icons.lock_outline,
+                  onPressed: canTransfer
+                      ? () => StockTransferSheet.show(context, trip)
+                      : null,
+                ),
         ),
         const Divider(height: 1),
         Expanded(
@@ -695,7 +740,7 @@ class _TransferHistoryTab extends ConsumerWidget {
                   AppSpacing.md,
                   AppSpacing.md,
                   AppSpacing.md,
-                  44,
+                  84,
                 ),
                 children: [
                   ResponsiveGrid(
@@ -796,7 +841,7 @@ class _TripBsTab extends ConsumerWidget {
             AppSpacing.md,
             AppSpacing.md,
             AppSpacing.md,
-            44,
+            84,
           ),
           children: [
             ResponsiveGrid(
@@ -833,10 +878,14 @@ class _TripBsTab extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              '${item.returnCount} kali retur toko',
-                              style: AppTypography.metadata(context),
+                            Expanded(
+                              child: Text(
+                                '${item.returnCount} kali retur toko',
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.metadata(context),
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             MoneyText(
                               amount: item.totalValue,
                               color: AppColors.danger,

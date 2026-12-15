@@ -41,7 +41,9 @@ class ProductFleetStock {
     required this.productCode,
     required this.productName,
     this.warehouseName,
+    this.description,
     required this.pakPerBal,
+    this.pakPerDus,
     required this.defaultSellPricePak,
     this.imageLocalPath,
     this.imageUrl,
@@ -52,7 +54,9 @@ class ProductFleetStock {
   final String productCode;
   final String productName;
   final String? warehouseName;
+  final String? description;
   final int pakPerBal;
+  final int? pakPerDus;
   final int defaultSellPricePak;
   final String? imageLocalPath;
   final String? imageUrl;

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/cashbook/presentation/cashbook_screen.dart';
+import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/finance/presentation/backup_restore_screen.dart';
 import '../../features/finance/presentation/sync_device_screen.dart';
 import '../../features/finance/presentation/trip_closing_screen.dart';
@@ -30,6 +31,7 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String home = '/beranda';
   static const String stock = '/stok';
+  static const String catalog = '/katalog';
   static const String transactions = '/transaksi';
   static const String more = '/lainnya';
 
@@ -206,6 +208,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.stock,
                 builder: (context, state) => const StockScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.catalog,
+                builder: (context, state) => const CatalogScreen(),
               ),
             ],
           ),

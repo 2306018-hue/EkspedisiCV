@@ -8,7 +8,7 @@ import 'app_session_provider.dart';
 import 'top_status_bar.dart';
 
 /// Adaptive AppShell:
-/// - Phones (<600dp): 4 Bottom Tabs + Center Scan FAB + 1-row TopStatusBar
+/// - Phones (<600dp): 5 Bottom Tabs + Bottom-Right Scan FAB + 1-row TopStatusBar
 /// - Tablets (>=600dp): Left NavigationRail with prominent Scan button + TopStatusBar
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -204,174 +204,213 @@ class AppShell extends ConsumerWidget {
     final sessionAsync = ref.watch(appSessionProvider);
     final shellState = sessionAsync.value;
     final currentIndex = navigationShell.currentIndex;
-    final isTablet = isTabletLayout(context);
     final isPrimaryWriter = shellState?.isPrimaryWriter ?? true;
     final isNavHidden = ref.watch(navHiddenProvider);
 
-    final bodyContent = sessionAsync.when(
-      loading: () => const AppLoadingView(
-        message: 'Menyiapkan basis data lokal...',
-      ),
-      error: (error, _) => AppErrorView(
-        message: 'Gagal memuat penyimpanan lokal: $error',
-        onRetry: () => ref.read(appSessionProvider.notifier).refresh(),
-      ),
-      data: (state) => Column(
-        children: [
-          TopStatusBar(
-            state: state,
-            isNavHidden: isNavHidden,
-            onToggleNav: () => ref.read(navHiddenProvider.notifier).toggle(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isTablet = constraints.maxWidth >= AppBreakpoints.tablet;
+
+        final bodyContent = sessionAsync.when(
+          loading: () => const AppLoadingView(
+            message: 'Menyiapkan basis data lokal...',
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: Stack(
-              children: [
-                navigationShell,
-                if (isNavHidden)
-                  Positioned(
-                    right: AppSpacing.md,
-                    bottom: AppSpacing.md,
-                    child: SafeArea(
-                      top: false,
-                      child: Material(
-                        color: AppColors.primary,
-                        elevation: 4,
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          onTap: () => ref
-                              .read(navHiddenProvider.notifier)
-                              .setHidden(false),
-                          borderRadius: BorderRadius.circular(999),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.keyboard_arrow_up,
-                                  color: Colors.white,
-                                  size: 18,
+          error: (error, _) => AppErrorView(
+            message: 'Gagal memuat penyimpanan lokal: $error',
+            onRetry: () => ref.read(appSessionProvider.notifier).refresh(),
+          ),
+          data: (state) => Column(
+            children: [
+              TopStatusBar(state: state),
+              const Divider(height: 1),
+              Expanded(
+                child: Stack(
+                  children: [
+                    navigationShell,
+                    if (isNavHidden)
+                      Positioned(
+                        right: isTablet ? null : 12,
+                        left: isTablet ? 12 : null,
+                        bottom: 12,
+                        child: SafeArea(
+                          top: false,
+                          child: Material(
+                            color: AppColors.primary,
+                            elevation: 4,
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
+                              onTap: () => ref
+                                  .read(navHiddenProvider.notifier)
+                                  .setHidden(false),
+                              borderRadius: BorderRadius.circular(999),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
                                 ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Tampilkan Menu',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isTablet
+                                          ? Icons.keyboard_arrow_right
+                                          : Icons.keyboard_arrow_up,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Text(
+                                      'Tampilkan Menu',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (isTablet) {
+          return Scaffold(
+            backgroundColor: AppColors.canvas,
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (!isNavHidden) ...[
+                    _TabletNavigationRail(
+                      selectedIndex: currentIndex,
+                      isPrimaryWriter: isPrimaryWriter,
+                      onSelectTab: (index) => navigationShell.goBranch(
+                        index,
+                        initialLocation: currentIndex == index,
+                      ),
+                      onScanPressed: () =>
+                          _onCenterScanPressed(context, shellState),
+                      onHideNav: () =>
+                          ref.read(navHiddenProvider.notifier).setHidden(true),
+                    ),
+                    const VerticalDivider(width: 1),
+                  ],
+                  Expanded(child: bodyContent),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final showPhoneScanFab = !isNavHidden && currentIndex != 4;
+
+        return Scaffold(
+          backgroundColor: AppColors.canvas,
+          body: SafeArea(bottom: false, child: bodyContent),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: showPhoneScanFab
+              ? _PhoneScanFab(
+                  isEnabled: isPrimaryWriter,
+                  onPressed: () => _onCenterScanPressed(context, shellState),
+                )
+              : null,
+          bottomNavigationBar: isNavHidden
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: Container(
+                    height: 66,
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      border: Border(top: BorderSide(color: AppColors.border)),
+                    ),
+                    child: Row(
+                      children: [
+                        _NavTabItem(
+                          label: 'Beranda',
+                          icon: Icons.home_outlined,
+                          selectedIcon: Icons.home,
+                          selected: currentIndex == 0,
+                          onTap: () => navigationShell.goBranch(
+                            0,
+                            initialLocation: currentIndex == 0,
+                          ),
+                        ),
+                        _NavTabItem(
+                          label: 'Stok',
+                          icon: Icons.inventory_2_outlined,
+                          selectedIcon: Icons.inventory_2,
+                          selected: currentIndex == 1,
+                          onTap: () => navigationShell.goBranch(
+                            1,
+                            initialLocation: currentIndex == 1,
+                          ),
+                        ),
+                        _NavTabItem(
+                          label: 'Katalog',
+                          icon: Icons.photo_library_outlined,
+                          selectedIcon: Icons.photo_library,
+                          selected: currentIndex == 2,
+                          onTap: () => navigationShell.goBranch(
+                            2,
+                            initialLocation: currentIndex == 2,
+                          ),
+                        ),
+                        _NavTabItem(
+                          label: 'Transaksi',
+                          icon: Icons.receipt_long_outlined,
+                          selectedIcon: Icons.receipt_long,
+                          selected: currentIndex == 3,
+                          onTap: () => navigationShell.goBranch(
+                            3,
+                            initialLocation: currentIndex == 3,
+                          ),
+                        ),
+                        _NavTabItem(
+                          label: 'Lainnya',
+                          icon: Icons.grid_view_outlined,
+                          selectedIcon: Icons.grid_view,
+                          selected: currentIndex == 4,
+                          onTap: () => navigationShell.goBranch(
+                            4,
+                            initialLocation: currentIndex == 4,
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 30,
+                          color: AppColors.border,
+                        ),
+                        Tooltip(
+                          message: 'Sembunyikan Menu',
+                          child: InkWell(
+                            onTap: () => ref
+                                .read(navHiddenProvider.notifier)
+                                .setHidden(true),
+                            child: const SizedBox(
+                              width: 26,
+                              height: double.infinity,
+                              child: Icon(
+                                Icons.keyboard_arrow_down,
+                                size: 20,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (isTablet) {
-      return Scaffold(
-        backgroundColor: AppColors.canvas,
-        body: SafeArea(
-          child: Row(
-            children: [
-              if (!isNavHidden) ...[
-                _TabletNavigationRail(
-                  selectedIndex: currentIndex,
-                  isPrimaryWriter: isPrimaryWriter,
-                  onSelectTab: (index) => navigationShell.goBranch(
-                    index,
-                    initialLocation: currentIndex == index,
-                  ),
-                  onScanPressed: () =>
-                      _onCenterScanPressed(context, shellState),
                 ),
-                const VerticalDivider(width: 1),
-              ],
-              Expanded(child: bodyContent),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: SafeArea(bottom: false, child: bodyContent),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: isNavHidden
-          ? null
-          : _CenterScanFab(
-              isEnabled: isPrimaryWriter,
-              onPressed: () => _onCenterScanPressed(context, shellState),
-            ),
-      bottomNavigationBar: isNavHidden
-          ? null
-          : SafeArea(
-        top: false,
-        child: Container(
-          height: 68,
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: Row(
-            children: [
-              _NavTabItem(
-                label: 'Beranda',
-                icon: Icons.home_outlined,
-                selectedIcon: Icons.home,
-                selected: currentIndex == 0,
-                onTap: () => navigationShell.goBranch(
-                  0,
-                  initialLocation: currentIndex == 0,
-                ),
-              ),
-              _NavTabItem(
-                label: 'Stok',
-                icon: Icons.inventory_2_outlined,
-                selectedIcon: Icons.inventory_2,
-                selected: currentIndex == 1,
-                onTap: () => navigationShell.goBranch(
-                  1,
-                  initialLocation: currentIndex == 1,
-                ),
-              ),
-              const SizedBox(width: 72),
-              _NavTabItem(
-                label: 'Transaksi',
-                icon: Icons.receipt_long_outlined,
-                selectedIcon: Icons.receipt_long,
-                selected: currentIndex == 2,
-                onTap: () => navigationShell.goBranch(
-                  2,
-                  initialLocation: currentIndex == 2,
-                ),
-              ),
-              _NavTabItem(
-                label: 'Lainnya',
-                icon: Icons.grid_view_outlined,
-                selectedIcon: Icons.grid_view,
-                selected: currentIndex == 3,
-                onTap: () => navigationShell.goBranch(
-                  3,
-                  initialLocation: currentIndex == 3,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -382,12 +421,14 @@ class _TabletNavigationRail extends StatelessWidget {
     required this.isPrimaryWriter,
     required this.onSelectTab,
     required this.onScanPressed,
+    required this.onHideNav,
   });
 
   final int selectedIndex;
   final bool isPrimaryWriter;
   final ValueChanged<int> onSelectTab;
   final VoidCallback onScanPressed;
+  final VoidCallback onHideNav;
 
   @override
   Widget build(BuildContext context) {
@@ -470,6 +511,11 @@ class _TabletNavigationRail extends StatelessWidget {
                   label: Text('Stok'),
                 ),
                 NavigationRailDestination(
+                  icon: Icon(Icons.photo_library_outlined),
+                  selectedIcon: Icon(Icons.photo_library),
+                  label: Text('Katalog'),
+                ),
+                NavigationRailDestination(
                   icon: Icon(Icons.receipt_long_outlined),
                   selectedIcon: Icon(Icons.receipt_long),
                   label: Text('Transaksi'),
@@ -482,14 +528,43 @@ class _TabletNavigationRail extends StatelessWidget {
               ],
             ),
           ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: InkWell(
+              onTap: onHideNav,
+              borderRadius: BorderRadius.circular(10),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.keyboard_arrow_left,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    Text(
+                      'Tutup',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _CenterScanFab extends StatelessWidget {
-  const _CenterScanFab({
+class _PhoneScanFab extends StatelessWidget {
+  const _PhoneScanFab({
     required this.isEnabled,
     required this.onPressed,
   });
@@ -504,41 +579,24 @@ class _CenterScanFab extends StatelessWidget {
 
     return Tooltip(
       message: isEnabled ? 'Pindai QR Toko / Nota' : 'Terkunci (Mode Lihat)',
-      child: Container(
-        width: 68,
-        height: 68,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.border, width: 1),
+      child: FloatingActionButton.extended(
+        heroTag: 'phone_scan_qr_fab',
+        onPressed: onPressed,
+        backgroundColor: bgColor,
+        foregroundColor: fgColor,
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
-        padding: const EdgeInsets.all(3),
-        child: Material(
-          color: bgColor,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isEnabled ? Icons.qr_code_scanner : Icons.lock_outline,
-                  color: fgColor,
-                  size: 22,
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'Scan',
-                  style: TextStyle(
-                    color: fgColor,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                  ),
-                ),
-              ],
-            ),
+        icon: Icon(
+          isEnabled ? Icons.qr_code_scanner : Icons.lock_outline,
+          size: 20,
+        ),
+        label: Text(
+          isEnabled ? 'Scan QR' : 'Terkunci',
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -569,13 +627,13 @@ class _NavTabItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: 8,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
@@ -586,7 +644,7 @@ class _NavTabItem extends StatelessWidget {
                 ),
                 child: Icon(
                   selected ? selectedIcon : icon,
-                  size: 22,
+                  size: 20,
                   color: color,
                 ),
               ),
@@ -596,7 +654,7 @@ class _NavTabItem extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 10.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: color,
                 ),
