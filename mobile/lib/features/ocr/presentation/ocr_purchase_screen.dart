@@ -9,6 +9,8 @@ import '../../../core/design_system/design_system.dart';
 import '../../../core/router/app_router.dart';
 import '../../master_data/domain/master_entities.dart';
 import '../../master_data/presentation/master_providers.dart';
+import '../../master_data/presentation/product_form_sheet.dart';
+import '../../master_data/presentation/searchable_product_picker_sheet.dart';
 import '../../finance/presentation/finance_providers.dart';
 import '../../shell/app_session_provider.dart';
 import '../../stock/presentation/stock_providers.dart';
@@ -294,8 +296,17 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
       ref.invalidate(tripOcrDraftsProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Draf OCR tersimpan aman di penyimpanan lokal.'),
+          SnackBar(
+            content: const Text(
+              'Draf OCR tersimpan aman di penyimpanan lokal.',
+            ),
+            action: SnackBarAction(
+              label: 'Beranda',
+              textColor: AppColors.primaryContainer,
+              onPressed: () {
+                if (mounted) context.go(AppRoutes.home);
+              },
+            ),
           ),
         );
       }
@@ -317,10 +328,10 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
     FocusScope.of(context).unfocus();
     final confirmed = await ConfirmBottomSheet.show(
       context,
-      title: 'Finalisasi Nota OCR ke Stok?',
+      title: 'Finalisasi Nota & Masuk Stok?',
       description:
-          'Foto nota akan diarsipkan ke server, seluruh barang langsung menambah muatan mobil, dan koreksi nama produk otomatis disimpan ke Kamus Alias gudang ini.',
-      confirmLabel: 'Ya, Masukkan Stok',
+          'Foto nota diarsipkan, seluruh barang masuk ke Mobil pilihan (1–${trip.vehicleCount}), kamus alias diperbarui, dan aplikasi otomatis kembali ke Beranda.',
+      confirmLabel: 'Simpan & Kembali ke Beranda',
       summaryLines: [
         SummaryLine(label: 'Gudang Pemasok', value: warehouseName),
         SummaryLine(
@@ -390,10 +401,11 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Nota OCR berhasil difinalisasi ke stok & kamus alias diperbarui.',
+              'Nota OCR selesai dimuat ke mobil! Kembali ke Beranda.',
             ),
           ),
         );
+        context.go(AppRoutes.home);
       }
     } on OcrValidationException catch (e) {
       setState(() => _error = e.message);
@@ -443,11 +455,24 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             actions: [
-              IconButton(
-                tooltip: 'Kelola Kamus Alias',
-                onPressed: () => context.push(AppRoutes.ocrAliases),
-                icon: const Icon(Icons.menu_book_outlined),
-              ),
+              if (isTabletLayout(context))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TextButton.icon(
+                    onPressed: () => context.push(AppRoutes.ocrAliases),
+                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    label: const Text(
+                      'Kamus Alias',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: 'Kelola Kamus Alias',
+                  onPressed: () => context.push(AppRoutes.ocrAliases),
+                  icon: const Icon(Icons.menu_book_outlined),
+                ),
             ],
             bottom: TabBar(
               controller: _tabController,
@@ -474,6 +499,72 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
         );
       },
     );
+  }
+
+  Future<void> _applyPickedProductForLine(
+    int index,
+    ProductEntity picked, {
+    bool saveAlias = false,
+  }) async {
+    final currentLine = _lines[index];
+    setState(() {
+      _lines[index] = currentLine.copyWith(
+        matchedProductId: picked.id,
+        unitCostPak: currentLine.unitCostPak > 0
+            ? currentLine.unitCostPak
+            : (picked.defaultModalPak ?? 0),
+      );
+    });
+    final whId = _warehouseId;
+    if (saveAlias && whId != null && picked.id != null) {
+      await ref.read(ocrRepositoryProvider).upsertAlias(
+            warehouseId: whId,
+            rawAlias: currentLine.rawText,
+            productId: picked.id!,
+          );
+      ref.invalidate(warehouseAliasesProvider(whId));
+    }
+  }
+
+  Future<void> _pickProductForLine(int index) async {
+    final line = _lines[index];
+    final picked = await SearchableProductPickerSheet.show(
+      context,
+      selectedProductId: line.matchedProductId,
+      preferredWarehouseId: _warehouseId,
+      allowCreateNew: true,
+      initialCreateName: line.rawText.trim(),
+      initialCreateModalPak: line.unitCostPak > 0 ? line.unitCostPak : null,
+    );
+    if (picked == null || !mounted) return;
+    final wasCreatedOrUnmatched = line.matchedProductId == null;
+    await _applyPickedProductForLine(
+      index,
+      picked,
+      saveAlias: wasCreatedOrUnmatched,
+    );
+  }
+
+  Future<void> _quickCreateProductForLine(int index) async {
+    final line = _lines[index];
+    final created = await ProductFormSheet.show(
+      context,
+      initialWarehouseId: _warehouseId,
+      initialName: line.rawText.trim(),
+      initialModalPak: line.unitCostPak > 0 ? line.unitCostPak : null,
+      isQuickCreate: true,
+    );
+    if (created == null || !mounted) return;
+    await _applyPickedProductForLine(index, created, saveAlias: true);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Produk "${created.name}" disimpan & dipetakan ke baris nota ini.',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildVerificationTab(
@@ -577,6 +668,7 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                     children: [
                       DropdownButtonFormField<int>(
                         initialValue: selectedWhId,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Gudang Pemasok',
                         ),
@@ -584,7 +676,10 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                           for (final w in warehouses)
                             DropdownMenuItem(
                               value: w.id,
-                              child: Text('${w.code} — ${w.name}'),
+                              child: Text(
+                                '${w.code} — ${w.name}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: isPrimary
@@ -799,6 +894,7 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                       child: Wrap(
                         spacing: 6,
                         runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           StatusPill(
                             label: '$greenCount Hijau (Cocok)',
@@ -815,6 +911,31 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                             tone: StatusTone.danger,
                             compact: true,
                           ),
+                          if (redCount > 0 && isPrimary)
+                            ActionChip(
+                              avatar: const Icon(
+                                Icons.delete_sweep_outlined,
+                                size: 16,
+                                color: AppColors.danger,
+                              ),
+                              label: const Text(
+                                'Hapus Semua Baris Merah',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                              backgroundColor: AppColors.dangerBg,
+                              side: BorderSide(
+                                color: AppColors.danger.withValues(alpha: 0.35),
+                              ),
+                              onPressed: () => setState(() {
+                                _lines = _lines
+                                    .where((l) => l.band != OcrConfidenceBand.red)
+                                    .toList();
+                              }),
+                            ),
                         ],
                       ),
                     );
@@ -825,6 +946,9 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                       products: products,
                       vehicles: trip.vehicles,
                       enabled: isPrimary,
+                      onPickProduct: () => _pickProductForLine(i),
+                      onQuickCreateProduct: () =>
+                          _quickCreateProductForLine(i),
                       onChanged: (updated) =>
                           setState(() => _lines[i] = updated),
                       onDelete: () => setState(() => _lines.removeAt(i)),
@@ -847,18 +971,31 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                         SizedBox(
                           width: double.infinity,
                           child: SegmentedButton<String>(
+                            showSelectedIcon: false,
                             segments: const [
                               ButtonSegment(
                                 value: 'paid',
-                                label: Text('Lunas'),
+                                label: Text(
+                                  'Lunas',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               ButtonSegment(
                                 value: 'partial',
-                                label: Text('Sebagian'),
+                                label: Text(
+                                  'Sebagian',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               ButtonSegment(
                                 value: 'unpaid',
-                                label: Text('Tempo'),
+                                label: Text(
+                                  'Tempo',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                             selected: {_paymentStatus},
@@ -934,10 +1071,14 @@ class _OcrPurchaseScreenState extends ConsumerState<OcrPurchaseScreen>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Total Nota (${_lines.length} baris • $grandPak Pak)',
-                            style: AppTypography.metadata(context),
+                          Expanded(
+                            child: Text(
+                              'Total Nota (${_lines.length} baris • $grandPak Pak)',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.metadata(context),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             formatRupiah(grandTotal),
                             style: AppTypography.numberMedium(
@@ -1018,6 +1159,8 @@ class _OcrLineVerificationCard extends StatelessWidget {
     required this.products,
     required this.vehicles,
     required this.enabled,
+    required this.onPickProduct,
+    required this.onQuickCreateProduct,
     required this.onChanged,
     required this.onDelete,
   });
@@ -1026,6 +1169,8 @@ class _OcrLineVerificationCard extends StatelessWidget {
   final List<ProductEntity> products;
   final List<TripVehicleEntity> vehicles;
   final bool enabled;
+  final VoidCallback onPickProduct;
+  final VoidCallback onQuickCreateProduct;
   final ValueChanged<OcrVerificationLine> onChanged;
   final VoidCallback onDelete;
 
@@ -1118,47 +1263,102 @@ class _OcrLineVerificationCard extends StatelessWidget {
                       style: AppTypography.metadata(context),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    DropdownButtonFormField<int?>(
-                      initialValue: selectedProduct?.id,
-                      decoration: const InputDecoration(
-                        labelText: 'Pilih / Konfirmasi Produk',
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('-- Pilih Produk --'),
-                        ),
-                        for (final p in products)
-                          DropdownMenuItem<int?>(
-                            value: p.id,
-                            child: Text(
-                              '${p.code} — ${p.name}',
-                              overflow: TextOverflow.ellipsis,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: enabled ? onPickProduct : null,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.controlRadius,
+                            ),
+                            child: InputDecorator(
+                              decoration: const InputDecoration(
+                                labelText: 'Produk Terkait (Ketuk Cari)',
+                                suffixIcon: Icon(
+                                  Icons.search,
+                                  size: 20,
+                                ),
+                              ),
+                              child: Text(
+                                selectedProduct != null
+                                    ? '${selectedProduct.code} — ${selectedProduct.name}'
+                                    : '-- Ketuk untuk Pilih Produk --',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: selectedProduct != null
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: selectedProduct != null
+                                      ? AppColors.textPrimary
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
                             ),
                           ),
-                      ],
-                      onChanged: enabled
-                          ? (v) {
-                              if (v == null) {
-                                onChanged(line.copyWith(clearProduct: true));
-                                return;
-                              }
-                              final p = products.firstWhere((e) => e.id == v);
-                              onChanged(
-                                line.copyWith(
-                                  matchedProductId: v,
-                                  unitCostPak: line.unitCostPak > 0
-                                      ? line.unitCostPak
-                                      : (p.defaultModalPak ?? 0),
+                        ),
+                        if (enabled) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: 'Tambah Produk Baru dari baris ini',
+                            child: SizedBox(
+                              height: 52,
+                              child: OutlinedButton(
+                                onPressed: onQuickCreateProduct,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  side: const BorderSide(
+                                    color: AppColors.primary,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.controlRadius,
+                                    ),
+                                  ),
                                 ),
-                              );
-                            }
-                          : null,
+                                child: const Icon(
+                                  Icons.add_box_outlined,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                    if (enabled && selectedProduct == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: onQuickCreateProduct,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_circle_outline, size: 16),
+                            label: const Text(
+                              'Belum ada di master? + Tambah Produk Baru',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.xs),
                     Row(
                       children: [
                         Expanded(
+                          flex: 2,
                           child: TextFormField(
                             key: ValueKey('qty_${line.lineId}'),
                             initialValue: '${line.qty}',
@@ -1166,23 +1366,54 @@ class _OcrLineVerificationCard extends StatelessWidget {
                             keyboardType: const TextInputType.numberWithOptions(
                               signed: true,
                             ),
-                            decoration: const InputDecoration(labelText: 'Qty'),
+                            decoration: const InputDecoration(
+                              labelText: 'Qty',
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 14,
+                              ),
+                            ),
                             onChanged: (v) {
                               final parsed = int.tryParse(v.trim()) ?? 0;
                               onChanged(line.copyWith(qty: parsed));
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
+                          flex: 2,
                           child: DropdownButtonFormField<String>(
                             initialValue: line.unit,
-                            decoration:
-                                const InputDecoration(labelText: 'Satuan'),
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Satuan',
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 14,
+                              ),
+                            ),
                             items: const [
-                              DropdownMenuItem(value: 'Bal', child: Text('Bal')),
-                              DropdownMenuItem(value: 'Dus', child: Text('Dus')),
-                              DropdownMenuItem(value: 'Pak', child: Text('Pak')),
+                              DropdownMenuItem(
+                                value: 'Bal',
+                                child: Text(
+                                  'Bal',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Dus',
+                                child: Text(
+                                  'Dus',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Pak',
+                                child: Text(
+                                  'Pak',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                             onChanged: enabled
                                 ? (v) {
@@ -1193,22 +1424,29 @@ class _OcrLineVerificationCard extends StatelessWidget {
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
-                          flex: 2,
+                          flex: 3,
                           child: TextFormField(
                             key: ValueKey(
                               'cost_${line.lineId}_${line.matchedProductId}',
                             ),
-                            initialValue: '${line.unitCostPak}',
+                            initialValue: formatNumberId(line.unitCostPak),
                             enabled: enabled,
                             keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              ThousandsSeparatorInputFormatter(),
+                            ],
                             decoration: const InputDecoration(
                               labelText: 'Harga / Pak',
                               prefixText: 'Rp ',
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 14,
+                              ),
                             ),
                             onChanged: (v) {
-                              final parsed = int.tryParse(v.trim()) ?? 0;
+                              final parsed = parseFormattedDigits(v);
                               onChanged(line.copyWith(unitCostPak: parsed));
                             },
                           ),
@@ -1216,41 +1454,73 @@ class _OcrLineVerificationCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    DropdownButtonFormField<int?>(
-                      initialValue: selectedVehicleId,
-                      decoration:
-                          const InputDecoration(labelText: 'Alokasi ke Mobil'),
-                      items: [
+                    Text(
+                      'Sortir Masuk ke Mobil:',
+                      style: AppTypography.metadata(context).copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
                         for (final v in vehicles)
-                          DropdownMenuItem<int?>(
-                            value: v.vehicleId,
-                            child: Text('P${v.deductionPriority} • ${v.vehicleName}'),
+                          ChoiceChip(
+                            label: Text(
+                              '${v.deductionPriority}. ${v.vehicleName}',
+                            ),
+                            selected: selectedVehicleId == v.vehicleId,
+                            onSelected: enabled
+                                ? (_) => onChanged(
+                                      line.copyWith(vehicleId: v.vehicleId),
+                                    )
+                                : null,
+                            selectedColor: AppColors.primaryContainer,
+                            backgroundColor: AppColors.canvas,
+                            side: BorderSide(
+                              color: selectedVehicleId == v.vehicleId
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                            ),
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: selectedVehicleId == v.vehicleId
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                            ),
                           ),
                       ],
-                      onChanged: enabled
-                          ? (v) => onChanged(line.copyWith(vehicleId: v))
-                          : null,
                     ),
                     if (selectedProduct != null && totalPak > 0) ...[
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${line.qty} ${line.unit} = $totalPak Pak',
-                            style: AppTypography.metadata(context).copyWith(
-                              fontFeatures: AppTypography.tabular,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              '${line.qty} ${line.unit} = $totalPak Pak',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.metadata(context).copyWith(
+                                fontFeatures: AppTypography.tabular,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                          Text(
-                            'Subtotal: ${formatRupiah(subtotal)}',
-                            style: AppTypography.metadata(
-                              context,
-                              color: AppColors.primary,
-                            ).copyWith(
-                              fontFeatures: AppTypography.tabular,
-                              fontWeight: FontWeight.w700,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Subtotal: ${formatRupiah(subtotal)}',
+                              textAlign: TextAlign.end,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.metadata(
+                                context,
+                                color: AppColors.primary,
+                              ).copyWith(
+                                fontFeatures: AppTypography.tabular,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],

@@ -7,6 +7,8 @@ import '../../../core/pdf/pdf_export_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../master_data/domain/master_entities.dart';
 import '../../master_data/presentation/master_providers.dart';
+import '../../master_data/presentation/product_form_sheet.dart';
+import '../../master_data/presentation/searchable_product_picker_sheet.dart';
 import '../../shell/app_session_provider.dart';
 import '../../stock/domain/stock_entities.dart';
 import '../../stock/presentation/stock_providers.dart';
@@ -407,6 +409,7 @@ class _WarehousePurchaseScreenState
                       const SizedBox(height: AppSpacing.sm),
                       DropdownButtonFormField<int>(
                         initialValue: selectedWhId,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Pilih Gudang Pemasok',
                         ),
@@ -414,7 +417,10 @@ class _WarehousePurchaseScreenState
                           for (final w in warehouses)
                             DropdownMenuItem(
                               value: w.id,
-                              child: Text('${w.code} — ${w.name}'),
+                              child: Text(
+                                '${w.code} — ${w.name}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: isPrimaryWriter
@@ -659,15 +665,31 @@ class _WarehousePurchaseScreenState
                       SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<String>(
+                          showSelectedIcon: false,
                           segments: const [
-                            ButtonSegment(value: 'paid', label: Text('Lunas')),
+                            ButtonSegment(
+                              value: 'paid',
+                              label: Text(
+                                'Lunas',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                             ButtonSegment(
                               value: 'partial',
-                              label: Text('Sebagian'),
+                              label: Text(
+                                'Sebagian',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             ButtonSegment(
                               value: 'unpaid',
-                              label: Text('Tempo'),
+                              label: Text(
+                                'Tempo',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                           selected: {_paymentStatus},
@@ -794,7 +816,6 @@ class _AddPurchaseLineSheet extends ConsumerStatefulWidget {
 class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
   int? _productId;
   int? _vehicleId;
-  bool _showAllProducts = false;
   final _balCtrl = TextEditingController(text: '1');
   final _dusCtrl = TextEditingController(text: '0');
   final _pakCtrl = TextEditingController(text: '0');
@@ -835,15 +856,8 @@ class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
     final allProducts = (ref.watch(productsProvider).value ?? const <ProductEntity>[])
         .where((p) => p.isActive)
         .toList();
-    final filteredProducts = _showAllProducts
-        ? allProducts
-        : allProducts
-            .where((p) => p.warehouseId == widget.warehouseId)
-            .toList();
-    final productList =
-        filteredProducts.isNotEmpty ? filteredProducts : allProducts;
 
-    final selectedProduct = productList.cast<ProductEntity?>().firstWhere(
+    final selectedProduct = allProducts.cast<ProductEntity?>().firstWhere(
           (p) => p?.id == _productId,
           orElse: () => null,
         );
@@ -874,58 +888,107 @@ class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Tambah Barang Pembelian',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
+            SheetHeader(
+              title: 'Tambah Barang Pembelian',
+              subtitle: 'Pilih barang dari master atau buat produk baru langsung.',
             ),
-            const SizedBox(height: AppSpacing.xs),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _showAllProducts,
-              onChanged: (v) => setState(() {
-                _showAllProducts = v;
-                _productId = null;
-              }),
-              title: const Text(
-                'Tampilkan semua produk lintas gudang',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-            ),
-            DropdownButtonFormField<int>(
-              initialValue: selectedProduct?.id,
-              decoration: const InputDecoration(labelText: 'Pilih Produk'),
-              items: [
-                for (final p in productList)
-                  DropdownMenuItem(
-                    value: p.id,
-                    child: Text(
-                      '${p.name} (1 Bal=${p.pakPerBal} Pak)',
-                      overflow: TextOverflow.ellipsis,
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      final picked = await SearchableProductPickerSheet.show(
+                        context,
+                        selectedProductId: _productId,
+                        preferredWarehouseId: widget.warehouseId,
+                        allowCreateNew: true,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _productId = picked.id;
+                          if (picked.defaultModalPak != null) {
+                            _costCtrl.text = '${picked.defaultModalPak}';
+                          }
+                        });
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(
+                      AppSpacing.controlRadius,
+                    ),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Pilih Produk (Ketuk Cari)',
+                        suffixIcon: Icon(Icons.search, size: 20),
+                      ),
+                      child: Text(
+                        selectedProduct != null
+                            ? '${selectedProduct.code} — ${selectedProduct.name} (1 Bal=${selectedProduct.pakPerBal} Pak)'
+                            : '-- Ketuk untuk Cari Produk --',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: selectedProduct != null
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: selectedProduct != null
+                              ? AppColors.textPrimary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Tooltip(
+                  message: 'Tambah Produk Baru',
+                  child: SizedBox(
+                    height: 52,
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final created = await ProductFormSheet.show(
+                          context,
+                          initialWarehouseId: widget.warehouseId,
+                          isQuickCreate: true,
+                        );
+                        if (created != null && mounted) {
+                          setState(() {
+                            _productId = created.id;
+                            if (created.defaultModalPak != null) {
+                              _costCtrl.text = '${created.defaultModalPak}';
+                            }
+                          });
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.controlRadius,
+                          ),
+                        ),
+                      ),
+                      child: const Icon(Icons.add_box_outlined, size: 20),
+                    ),
+                  ),
+                ),
               ],
-              onChanged: (v) {
-                setState(() {
-                  _productId = v;
-                  final found = productList.firstWhere((p) => p.id == v);
-                  if (found.defaultModalPak != null) {
-                    _costCtrl.text = '${found.defaultModalPak}';
-                  }
-                });
-              },
             ),
             const SizedBox(height: AppSpacing.sm),
             DropdownButtonFormField<int>(
               initialValue: _vehicleId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Alokasi ke Mobil'),
               items: [
                 for (final v in widget.vehicles)
                   DropdownMenuItem(
                     value: v.vehicleId,
-                    child: Text('P${v.deductionPriority} • ${v.vehicleName}'),
+                    child: Text(
+                      'P${v.deductionPriority} • ${v.vehicleName}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (v) => setState(() => _vehicleId = v),
@@ -937,7 +1000,13 @@ class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
                   child: TextField(
                     controller: _balCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Jumlah Bal'),
+                    decoration: const InputDecoration(
+                      labelText: 'Bal',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 14,
+                      ),
+                    ),
                   ),
                 ),
                 if (selectedProduct?.pakPerDus != null) ...[
@@ -947,7 +1016,11 @@ class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
                       controller: _dusCtrl,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Dus (${selectedProduct!.pakPerDus} Pak)',
+                        labelText: 'Dus (${selectedProduct!.pakPerDus})',
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 14,
+                        ),
                       ),
                     ),
                   ),
@@ -957,7 +1030,13 @@ class _AddPurchaseLineSheetState extends ConsumerState<_AddPurchaseLineSheet> {
                   child: TextField(
                     controller: _pakCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Sisa Pak'),
+                    decoration: const InputDecoration(
+                      labelText: 'Pak',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 14,
+                      ),
+                    ),
                   ),
                 ),
               ],
